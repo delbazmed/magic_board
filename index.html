@@ -189,7 +189,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.4.0';
+var APP_VERSION = '0.4.1';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
@@ -199,12 +199,17 @@ var P = [null,
 ];
 // قنوات الاستراحة (الوالد يختار) — تُعرض كقائمة تشغيل لآخر فيديوهات القناة
 var CHANNELS = [
-  {name: 'آدم ومشمش', note: 'تعلم العربية بالأغاني', id: 'UC2mcPN2YDX31oaLnfZScx_g'},
-  {name: 'تعلّم مع زكريا', note: 'حروف وأرقام بالعربية', id: 'UCtlcIZVBdFPSAtCoNZsTusg'},
-  {name: 'براعم', note: 'قناة ما قبل المدرسة', id: 'UC0ibUmXF-NuJN58wLusRIpA'},
-  {name: 'بيبي باص بالعربية', note: 'رسوم وأغانٍ تعليمية', id: 'UCHnhz7XCP6Zx6l22npF-yWA'},
-  {name: 'أغاني الأطفال', note: 'Kids Channel Arabic', id: 'UC1oB7n69LoOGUHuHgpfrwEw'}
+  {name: 'بيبي باص بالعربية', note: 'رسوم وأغانٍ تعليمية', type: 'list', id: 'UUHnhz7XCP6Zx6l22npF-yWA'},
+  {name: 'أغاني الأطفال', note: 'Kids Channel Arabic', type: 'list', id: 'UU1oB7n69LoOGUHuHgpfrwEw'}
 ];
+// تحويل رابط يوتيوب إلى مصدر تشغيل: قائمة تشغيل، أو فيديو، أو قناة (بمعرّف UC)
+function ytSource(u){
+  u = String(u || '').trim(); var m;
+  if ((m = /[?&]list=([A-Za-z0-9_-]{10,})/.exec(u))) return {type: 'list', id: m[1]};
+  if ((m = /\/channel\/UC([A-Za-z0-9_-]{22})/.exec(u))) return {type: 'list', id: 'UU' + m[1]};
+  if ((m = /(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/.exec(u))) return {type: 'video', id: m[1]};
+  return null;
+}
 var STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 18l14-2z" fill="#FFB547"/></svg>';
 var PARENT_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="16" r="9" fill="#2E9E7B"/><path d="M8 44c0-10 7-16 16-16s16 6 16 16z" fill="#2E9E7B"/></svg>';
 function $(id){ return document.getElementById(id) }
@@ -319,7 +324,7 @@ function startTV(){
   function joined(){ var r = []; for (var n = 1; n <= 4; n++){ var p = S.players[n]; if (p && p.on) r.push(n) } return r }
   function pushState(extra){
     var st = { ph: S.ph, qi: S.qi, total: S.list.length, turn: S.turn, sc: S.sc, paused: S.paused, cfg: S.cfg, k: now() };
-    if (S.brk){ st.brk = {ch: S.brk.ch, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || ''} }
+    if (S.brk){ st.brk = {name: S.brk.name, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || ''} }
     if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, lvl: S.q.lvl }; st.dur = S.dur }
     if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, lvl: S.qs[qn].lvl }; st.dur = S.dur }
     if (S.revealed){ st.ans = S.ans; if (S.q) st.a = S.q.a; if (S.qs){ st.as = {}; for (var an in S.qs) st.as[an] = S.qs[an].a } }
@@ -345,18 +350,27 @@ function startTV(){
   function startBreak(c){
     if (S.ph === 'q' && !S.paused){ S.paused = true; S.autoPaused = true; clearTimeout(timerH) }
     clearTimeout(nextH);
-    S.brk = {ch: c.ch | 0, until: now() + (c.min || 10) * 60000, min: c.min || 10};
+    var src = c.src || CHANNELS[c.ch | 0] || CHANNELS[0];
+    S.brk = {src: src, name: src.name || 'يوتيوب', until: now() + (c.min || 10) * 60000, min: c.min || 10, errs: 0};
     S.brkSt = 'جارٍ تحميل يوتيوب…';
     render(); pushState();
-    var ch = CHANNELS[S.brk.ch] || CHANNELS[0];
     loadYt().then(function(){
       if (!S.brk) return;
-      ytP = new YT.Player('brkPlayer', { width: '100%', height: '100%',
-        playerVars: {listType: 'playlist', list: 'UU' + ch.id.substring(2), autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1},
+      var pv = {autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1};
+      var opts = { width: '100%', height: '100%', playerVars: pv,
         events: {
           onReady: function(e){ brkStatus(''); try{ e.target.playVideo() }catch(x){} },
-          onError: function(e){ brkStatus('تعذر تشغيل هذا الفيديو (خطأ ' + e.data + ') — جرّبوا «الحلقة التالية» أو قناة أخرى') }
-        }});
+          onStateChange: function(e){ if (e.data === 1 && S.brk){ S.brk.errs = 0; if (S.brkSt) brkStatus('') } },
+          onError: function(e){
+            if (!S.brk) return;
+            S.brk.errs++;
+            // في القوائم: نتخطى الحلقة الممنوعة تلقائياً، حتى 6 مرات متتالية
+            if (S.brk.src.type === 'list' && S.brk.errs < 6){ brkStatus('هذه الحلقة لا تُعرض خارج يوتيوب — ننتقل للتالية…'); setTimeout(function(){ try{ ytP.nextVideo() }catch(x){} }, 1500) }
+            else brkStatus('صاحب هذا المحتوى منع تشغيله خارج يوتيوب (خطأ ' + e.data + ') — اختاروا قناة أو رابطاً آخر من هاتف الوالد');
+          }
+        }};
+      if (src.type === 'video') opts.videoId = src.id; else { pv.listType = 'playlist'; pv.list = src.id }
+      ytP = new YT.Player('brkPlayer', opts);
     }, function(){ brkStatus('مشغل يوتيوب لا يعمل على متصفح هذا التلفاز — يمكنكم فتح تطبيق YouTube، والوقت يُحسب هنا') });
     brkTick();
   }
@@ -509,7 +523,7 @@ function startTV(){
     if (S.ph === 'end') return renderEnd();
   }
   function renderBreak(){
-    var ch = CHANNELS[S.brk.ch] || CHANNELS[0];
+    var ch = {name: S.brk.name};
     tv.innerHTML = '<div id="brk" class="col"><div class="row sb bh"><div class="row"><span class="disp">استراحة</span><span style="margin-right:1rem">' + esc(ch.name) + '</span></div><span id="brkClock" class="disp">--:--</span></div>' +
       '<div id="brkWrap"><div id="brkPlayer"></div><div id="brkMsg" class="row cen disp">' + esc(S.brkSt || '') + '</div></div></div>';
     brkTick();
@@ -730,13 +744,16 @@ function startPhone(){
       renderPlayer();
     } });
   }
+  // قنوات الوالد المضافة تُحفظ في هاتفه
+  function myChannels(){ try{ return JSON.parse(localStorage.getItem('mb_channels') || '[]') }catch(x){ return [] } }
+  function saveChannels(L){ try{ localStorage.setItem('mb_channels', JSON.stringify(L)) }catch(x){} }
   // ---------- الوالد ----------
   function renderParent(){
     if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20, auto: false};
     var phs = st ? st.ph : 'lobby', h = top();
     function cmd(o){ o.t = now(); DB.set(ROOM + '/cmd', o) }
     if (st && st.brk){
-      var chB = CHANNELS[st.brk.ch] || CHANNELS[0];
+      var chB = {name: st.brk.name || 'يوتيوب'};
       h += '<div class="card state col cen" style="background:#1F2A44;color:#FFF"><div class="bigtxt">استراحة: ' + esc(chB.name) + '</div><div style="opacity:.85">تبقّى نحو ' + Math.ceil(st.brk.left / 60) + ' دقيقة</div>' + (st.brk.msg ? '<div style="margin-top:8px;color:#FFB547">' + esc(st.brk.msg) + '</div>' : '') + '</div>';
       h += '<button class="btn gr" id="bEnd">إنهاء الاستراحة والعودة</button><button class="btn lt" id="bNext">⏭ الحلقة التالية</button><button class="btn lt" id="bMore">+ 5 دقائق</button><button class="btn lt" id="bHome">العودة إلى الصفحة الرئيسية</button>';
       ph.innerHTML = h; setNet(true);
@@ -748,15 +765,28 @@ function startPhone(){
     }
     if (breakPick){
       if (!breakSel) breakSel = {ch: 0, min: 10};
+      var mine = myChannels(), all = CHANNELS.concat(mine);
+      if (breakSel.ch >= all.length) breakSel.ch = 0;
       h += '<div class="ph1 disp">استراحة يوتيوب</div><div class="psub">اختر القناة والمدة، وتعود المنافسة تلقائياً</div><div class="row chs">';
-      CHANNELS.forEach(function(c, i){ h += '<button class="ch' + (breakSel.ch === i ? ' on' : '') + '" data-ch="' + i + '"><b>' + esc(c.name) + '</b><span>' + esc(c.note) + '</span></button>' });
-      h += '</div><div class="card sec"><b>المدة</b><div class="row">';
+      all.forEach(function(c, i){ var own = i >= CHANNELS.length; h += '<button class="ch' + (breakSel.ch === i ? ' on' : '') + '" data-ch="' + i + '"><b>' + esc(c.name) + '</b><span>' + (own ? (c.type === 'video' ? 'حلقة أضفتها' : 'قائمة أضفتها') + ' · <u data-del="' + (i - CHANNELS.length) + '">حذف</u>' : esc(c.note)) + '</span></button>' });
+      h += '</div><div class="card sec"><b>إضافة قناة أو حلقة</b><input id="lkName" class="inp" style="font-size:16px" maxlength="24" placeholder="الاسم (مثلاً: حلقات عمر وهناء)">' +
+        '<input id="lkUrl" class="inp" style="font-size:14px;margin-top:8px;direction:ltr" placeholder="https://www.youtube.com/...">' +
+        '<div class="muted" style="font-size:12px;margin-top:6px">الصق رابط حلقة، أو رابط قائمة تشغيل (فيه list=)، أو رابط قناة يبدأ بـ channel/UC</div>' +
+        '<button class="btn lt" id="lkAdd" style="margin-top:8px">إضافة</button></div><div class="card sec"><b>المدة</b><div class="row">';
       [5, 10, 15, 20].forEach(function(m){ h += '<button class="chip' + (breakSel.min === m ? ' on' : '') + '" data-bm="' + m + '">' + m + ' دقائق</button>' });
       h += '</div></div><button class="btn gr" id="bGo">ابدأ الاستراحة على التلفاز</button><button class="btn lt" id="bBack">رجوع</button>';
       ph.innerHTML = h; setNet(true);
       Array.prototype.forEach.call(ph.querySelectorAll('[data-ch]'), function(b){ b.onclick = function(){ breakSel.ch = +b.getAttribute('data-ch'); renderParent() } });
       Array.prototype.forEach.call(ph.querySelectorAll('[data-bm]'), function(b){ b.onclick = function(){ breakSel.min = +b.getAttribute('data-bm'); renderParent() } });
-      $('bGo').onclick = function(){ breakPick = false; cmd({k: 'break', ch: breakSel.ch, min: breakSel.min}) };
+      $('bGo').onclick = function(){ breakPick = false; var c = all[breakSel.ch]; cmd({k: 'break', src: {type: c.type, id: c.id, name: c.name}, min: breakSel.min}) };
+      Array.prototype.forEach.call(ph.querySelectorAll('[data-del]'), function(d){ d.onclick = function(ev){ ev.stopPropagation(); var L = myChannels(); L.splice(+d.getAttribute('data-del'), 1); saveChannels(L); breakSel.ch = 0; renderParent() } });
+      $('lkAdd').onclick = function(){
+        var nm = ($('lkName').value || '').trim(), src = ytSource($('lkUrl').value);
+        if (!src){ toast('الرابط غير مفهوم — افتح الحلقة في يوتيوب، ثم «مشاركة» ← «نسخ الرابط»'); return }
+        if (!nm) nm = src.type === 'video' ? 'حلقة مختارة' : 'قائمة مختارة';
+        var L = myChannels(); L.push({name: nm, type: src.type, id: src.id}); saveChannels(L);
+        breakSel.ch = CHANNELS.length + L.length - 1; toast('أُضيفت ✓'); renderParent();
+      };
       $('bBack').onclick = function(){ breakPick = false; renderParent() };
       return;
     }
