@@ -189,7 +189,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.4.1';
+var APP_VERSION = '0.5.0';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
@@ -348,6 +348,7 @@ function startTV(){
   }
   function brkStatus(t){ S.brkSt = t; var m = $('brkMsg'); if (m){ m.textContent = t; m.className = t ? 'row cen disp' : 'hide' } pushState() }
   function startBreak(c){
+    if (S.brk){ clearTimeout(brkH); try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){} ytP = null; S.brk = null; var bx = $('brk'); if (bx) bx.parentNode.removeChild(bx) }
     if (S.ph === 'q' && !S.paused){ S.paused = true; S.autoPaused = true; clearTimeout(timerH) }
     clearTimeout(nextH);
     var src = c.src || CHANNELS[c.ch | 0] || CHANNELS[0];
@@ -405,6 +406,8 @@ function startTV(){
     if (c.k === 'home'){ goHome(); return }
     if (c.k === 'start'){
       var js = joined(); if (!js.length){ return }
+      clearTimeout(timerH); clearTimeout(nextH);
+      if (S.brk){ clearTimeout(brkH); try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){} ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false }
       S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time, auto: !!c.auto };
       S.sc = {}; js.forEach(function(n){ S.sc[n] = 0 });
       S.used = {}; S.list = [];
@@ -748,98 +751,121 @@ function startPhone(){
   function myChannels(){ try{ return JSON.parse(localStorage.getItem('mb_channels') || '[]') }catch(x){ return [] } }
   function saveChannels(L){ try{ localStorage.setItem('mb_channels', JSON.stringify(L)) }catch(x){} }
   // ---------- الوالد ----------
+  // ---------- الوالد: لوحة واحدة فيها كل الأزرار ----------
+  var lk = {name: '', url: '', open: false}, pendingRender = false;
   function renderParent(){
+    // لا نعيد الرسم أثناء الكتابة في خانة، حتى لا يضيع ما يكتبه الوالد
+    var ae = document.activeElement;
+    if (ae && ae.tagName === 'INPUT' && ph.contains(ae)){ pendingRender = true; return }
+    pendingRender = false;
     if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20, auto: false};
-    var phs = st ? st.ph : 'lobby', h = top();
-    function cmd(o){ o.t = now(); DB.set(ROOM + '/cmd', o) }
-    if (st && st.brk){
-      var chB = {name: st.brk.name || 'يوتيوب'};
-      h += '<div class="card state col cen" style="background:#1F2A44;color:#FFF"><div class="bigtxt">استراحة: ' + esc(chB.name) + '</div><div style="opacity:.85">تبقّى نحو ' + Math.ceil(st.brk.left / 60) + ' دقيقة</div>' + (st.brk.msg ? '<div style="margin-top:8px;color:#FFB547">' + esc(st.brk.msg) + '</div>' : '') + '</div>';
-      h += '<button class="btn gr" id="bEnd">إنهاء الاستراحة والعودة</button><button class="btn lt" id="bNext">⏭ الحلقة التالية</button><button class="btn lt" id="bMore">+ 5 دقائق</button><button class="btn lt" id="bHome">العودة إلى الصفحة الرئيسية</button>';
-      ph.innerHTML = h; setNet(true);
-      $('bNext').onclick = function(){ cmd({k: 'brknext'}) };
-      $('bMore').onclick = function(){ cmd({k: 'brkmore'}); toast('أُضيفت 5 دقائق') };
-      $('bEnd').onclick = function(){ cmd({k: 'brkend'}) };
-      $('bHome').onclick = function(){ cmd({k: 'home'}) };
-      return;
-    }
-    if (breakPick){
-      if (!breakSel) breakSel = {ch: 0, min: 10};
-      var mine = myChannels(), all = CHANNELS.concat(mine);
-      if (breakSel.ch >= all.length) breakSel.ch = 0;
-      h += '<div class="ph1 disp">استراحة يوتيوب</div><div class="psub">اختر القناة والمدة، وتعود المنافسة تلقائياً</div><div class="row chs">';
-      all.forEach(function(c, i){ var own = i >= CHANNELS.length; h += '<button class="ch' + (breakSel.ch === i ? ' on' : '') + '" data-ch="' + i + '"><b>' + esc(c.name) + '</b><span>' + (own ? (c.type === 'video' ? 'حلقة أضفتها' : 'قائمة أضفتها') + ' · <u data-del="' + (i - CHANNELS.length) + '">حذف</u>' : esc(c.note)) + '</span></button>' });
-      h += '</div><div class="card sec"><b>إضافة قناة أو حلقة</b><input id="lkName" class="inp" style="font-size:16px" maxlength="24" placeholder="الاسم (مثلاً: حلقات عمر وهناء)">' +
-        '<input id="lkUrl" class="inp" style="font-size:14px;margin-top:8px;direction:ltr" placeholder="https://www.youtube.com/...">' +
-        '<div class="muted" style="font-size:12px;margin-top:6px">الصق رابط حلقة، أو رابط قائمة تشغيل (فيه list=)، أو رابط قناة يبدأ بـ channel/UC</div>' +
-        '<button class="btn lt" id="lkAdd" style="margin-top:8px">إضافة</button></div><div class="card sec"><b>المدة</b><div class="row">';
-      [5, 10, 15, 20].forEach(function(m){ h += '<button class="chip' + (breakSel.min === m ? ' on' : '') + '" data-bm="' + m + '">' + m + ' دقائق</button>' });
-      h += '</div></div><button class="btn gr" id="bGo">ابدأ الاستراحة على التلفاز</button><button class="btn lt" id="bBack">رجوع</button>';
-      ph.innerHTML = h; setNet(true);
-      Array.prototype.forEach.call(ph.querySelectorAll('[data-ch]'), function(b){ b.onclick = function(){ breakSel.ch = +b.getAttribute('data-ch'); renderParent() } });
-      Array.prototype.forEach.call(ph.querySelectorAll('[data-bm]'), function(b){ b.onclick = function(){ breakSel.min = +b.getAttribute('data-bm'); renderParent() } });
-      $('bGo').onclick = function(){ breakPick = false; var c = all[breakSel.ch]; cmd({k: 'break', src: {type: c.type, id: c.id, name: c.name}, min: breakSel.min}) };
-      Array.prototype.forEach.call(ph.querySelectorAll('[data-del]'), function(d){ d.onclick = function(ev){ ev.stopPropagation(); var L = myChannels(); L.splice(+d.getAttribute('data-del'), 1); saveChannels(L); breakSel.ch = 0; renderParent() } });
-      $('lkAdd').onclick = function(){
-        var nm = ($('lkName').value || '').trim(), src = ytSource($('lkUrl').value);
-        if (!src){ toast('الرابط غير مفهوم — افتح الحلقة في يوتيوب، ثم «مشاركة» ← «نسخ الرابط»'); return }
-        if (!nm) nm = src.type === 'video' ? 'حلقة مختارة' : 'قائمة مختارة';
-        var L = myChannels(); L.push({name: nm, type: src.type, id: src.id}); saveChannels(L);
-        breakSel.ch = CHANNELS.length + L.length - 1; toast('أُضيفت ✓'); renderParent();
-      };
-      $('bBack').onclick = function(){ breakPick = false; renderParent() };
-      return;
-    }
+    if (!breakSel) breakSel = {ch: 0, min: 10};
+    var phs = st ? st.ph : 'lobby', brk = st && st.brk, inGame = phs === 'q' || phs === 'rev';
     var js = []; for (var n = 1; n <= 4; n++) if (players[n] && players[n].on) js.push(n);
+    function cmd(o){ o.t = now(); DB.set(ROOM + '/cmd', o) }
+    function dis(ok){ return ok ? '' : ' disabled' }
+    var h = top();
+
+    // ١. على التلفاز الآن
+    var now1 = '', now2 = '';
+    if (brk){ now1 = 'يوتيوب: ' + esc(brk.name || ''); now2 = 'تبقّى نحو ' + Math.ceil((brk.left || 0) / 60) + ' دقيقة' + (inGame ? ' · المنافسة متوقفة وتُكمل بعد الاستراحة' : '') }
+    else if (inGame){ now1 = subjName(st.cfg.subj) + ' · السؤال ' + (st.qi + 1) + ' من ' + st.total;
+      now2 = (st.qs ? 'الكل معاً، كلٌّ بمستواه' : st.turn ? 'دور ' + esc((players[st.turn] || {}).name || '') : 'سؤال مشترك') + (st.paused ? ' · متوقف مؤقتاً' : phs === 'rev' ? ' · الإجابة معروضة' : '') }
+    else if (phs === 'end'){ now1 = 'منصة التتويج'; now2 = 'انتهت المنافسة' }
+    else { now1 = 'الصفحة الرئيسية (رمز QR)'; now2 = js.length ? js.length + ' لاعبين جاهزون' : 'في انتظار دخول الأطفال' }
+    h += '<div class="card" style="background:#1F2A44;color:#FFF;padding:14px;margin-bottom:12px"><div style="font-size:13px;opacity:.8">على التلفاز الآن</div><div style="font-size:20px;font-weight:700">' + now1 + '</div><div style="font-size:14px;opacity:.85">' + now2 + '</div>' + (brk && brk.msg ? '<div style="margin-top:6px;color:#FFB547;font-size:14px">' + esc(brk.msg) + '</div>' : '') + '</div>';
+
+    // ٢. التحكم السريع
+    var last = inGame && st.qi + 1 >= st.total;
+    var bigLbl = phs === 'rev' ? (last ? 'عرض النتائج والتتويج' : '▶ السؤال التالي') : phs === 'q' ? 'كشف الإجابة الآن' : '▶ السؤال التالي';
+    h += '<div class="card sec"><b>التحكم السريع</b>' +
+      '<button class="btn gr" id="nextGo" style="margin-top:0;font-size:20px"' + dis(inGame && !brk) + '>' + bigLbl + '</button>' +
+      '<div class="row" style="margin-top:8px"><button class="btn or grow" id="pauseGo" style="margin:0 0 0 6px;font-size:15px"' + dis(inGame && !brk) + '>' + (st && st.paused && !brk ? '▶ استئناف' : '⏸ إيقاف') + '</button>' +
+      '<button class="btn lt grow" id="endGo" style="margin:0;font-size:15px"' + dis(inGame) + '>⏹ إنهاء المنافسة</button></div>' +
+      '<div class="row" style="margin-top:8px"><button class="btn grow" id="ytNow" style="margin:0 0 0 6px;font-size:15px;background:' + (brk ? '#2E9E7B' : '#FFE9E9') + ';color:' + (brk ? '#FFF' : '#B42318') + '">' + (brk ? 'إيقاف يوتيوب' : '▶ يوتيوب الآن') + '</button>' +
+      '<button class="btn lt grow" id="homeGo" style="margin:0;font-size:15px">الصفحة الرئيسية</button></div></div>';
+
+    // ٣. اللاعبون
     h += '<div class="card sec"><b>اللاعبون (' + js.length + ')</b>';
     if (!js.length) h += '<div class="muted" style="font-size:14px">لم يدخل أي لاعب بعد. يمسح الأطفال الرمز من هواتفهم.</div>';
     js.forEach(function(n){ h += '<div class="row prow">' + P[n].svg + '<span>' + esc(players[n].name) + '</span><span class="lvb" style="background:' + P[n].bg + '">' + LEVELS[players[n].lvl | 0] + '</span>' + (st && st.sc && st.sc[n] != null && phs !== 'lobby' ? '<b style="margin-right:10px">' + st.sc[n] + '</b>' : '') + '</div>' });
     h += '</div>';
-    if (phs === 'lobby' || !st){
-      h += '<div class="card sec"><b>المادة</b><div class="row wrap">';
-      SUBJECTS.forEach(function(s){ h += '<button class="chip' + (cfgDraft.subj === s.id ? ' on' : '') + '" data-s="' + s.id + '"' + (s.ready ? '' : ' disabled') + '>' + s.name + (s.ready ? '' : ' · قريباً') + '</button>' });
-      h += '</div></div>';
-      h += '<div class="card sec"><b>نمط المنافسة</b><div class="row">' +
-        '<button class="mode grow' + (cfgDraft.mode === 'lvl' ? ' on' : '') + '" data-m="lvl"><b>كلٌّ بمستواه بالتناوب</b><span>أدوار وأسئلة حسب سن كل طفل</span></button>' +
-        '<button class="mode grow' + (cfgDraft.mode === 'all' ? ' on' : '') + '" data-m="all"><b>سؤال مشترك</b><span>الكل يجيب معاً، والأسرع يربح أكثر</span></button></div>' +
-        '<div class="row" style="margin-top:8px"><button class="mode grow' + (cfgDraft.mode === 'par' ? ' on' : '') + '" data-m="par"><b>الكل معاً، كلٌّ بمستواه</b><span>في نفس الوقت، وكل طفل على سؤال من مستواه</span></button></div></div>';
-      h += '<div class="card sec"><b>عدد الأسئلة</b><div class="row">';
-      [5, 10, 15, 20].forEach(function(c){ h += '<button class="chip' + (cfgDraft.count === c ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>' });
-      h += '</div><b style="margin-top:6px">مدة السؤال</b><div class="row">';
-      [10, 20, 30].forEach(function(t){ h += '<button class="chip' + (cfgDraft.time === t ? ' on' : '') + '" data-t="' + t + '">' + t + ' ثانية</button>' });
-      h += '</div><div class="muted" style="font-size:13px">يُضاف 10 ثوانٍ تلقائياً للتحضيري والأولى ابتدائي</div>';
-      h += '<b style="margin-top:8px">الانتقال إلى السؤال التالي</b><div class="row">' +
-        '<button class="chip' + (!cfgDraft.auto ? ' on' : '') + '" data-auto="0">بأمر الوالد</button>' +
-        '<button class="chip' + (cfgDraft.auto ? ' on' : '') + '" data-auto="1">تلقائي بعد 4 ثوانٍ</button></div></div>';
-      h += '<button class="btn gr" id="startGo"' + (js.length ? '' : ' disabled') + '>ابدأ المنافسة على التلفاز</button>';
-      h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
-    } else if (phs === 'q' || phs === 'rev'){
-      h += '<div class="card state col cen"><div class="bigtxt">السؤال ' + (st.qi + 1) + ' من ' + st.total + '</div><div class="muted">' + subjName(st.cfg.subj) + ' · ' + (st.qs ? 'الكل معاً، كلٌّ بمستواه' : st.turn ? 'دور ' + esc((players[st.turn] || {}).name || '') : 'سؤال مشترك') + '</div></div>';
-      var last = st.qi + 1 >= st.total;
-      if (phs === 'rev') h += '<button class="btn gr" id="nextGo" style="font-size:22px;padding:20px">' + (last ? 'عرض النتائج والتتويج' : '▶ السؤال التالي') + '</button>';
-      else h += '<button class="btn lt" id="nextGo">كشف الإجابة الآن</button>';
-      h += '<button class="btn or" id="pauseGo">' + (st.paused ? '▶ استئناف' : '⏸ إيقاف مؤقت') + '</button>';
-      h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
-      h += '<button class="btn lt" id="endGo">⏹ إنهاء المنافسة</button><button class="btn lt" id="homeGo">العودة إلى الصفحة الرئيسية</button>';
-    } else if (phs === 'end'){
-      h += '<div class="card state col cen"><div class="bigtxt">انتهت المنافسة ★</div><div class="muted">النتائج على التلفاز</div></div>';
-      h += '<button class="btn gr" id="againGo">جولة جديدة بنفس الإعدادات</button><button class="btn lt" id="lobbyGo">العودة إلى الصفحة الرئيسية</button><button class="btn or" id="brkGo">استراحة يوتيوب</button>';
-    }
+
+    // ٤. المنافسة
+    h += '<div class="card sec"><b>المنافسة</b><div class="row wrap">';
+    SUBJECTS.forEach(function(s){ h += '<button class="chip' + (cfgDraft.subj === s.id ? ' on' : '') + '" data-s="' + s.id + '"' + (s.ready ? '' : ' disabled') + '>' + s.name + (s.ready ? '' : ' · قريباً') + '</button>' });
+    h += '</div><div class="muted" style="font-size:13px;margin:4px 0 6px">النمط</div><div class="row wrap">' +
+      '<button class="chip' + (cfgDraft.mode === 'lvl' ? ' on' : '') + '" data-m="lvl">كلٌّ بمستواه بالتناوب</button>' +
+      '<button class="chip' + (cfgDraft.mode === 'all' ? ' on' : '') + '" data-m="all">سؤال مشترك</button>' +
+      '<button class="chip' + (cfgDraft.mode === 'par' ? ' on' : '') + '" data-m="par">الكل معاً، كلٌّ بمستواه</button></div>';
+    h += '<div class="row wrap"><span class="muted" style="font-size:13px;width:64px">الأسئلة</span>';
+    [5, 10, 15, 20].forEach(function(c){ h += '<button class="chip' + (cfgDraft.count === c ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>' });
+    h += '</div><div class="row wrap"><span class="muted" style="font-size:13px;width:64px">المدة</span>';
+    [10, 20, 30].forEach(function(t){ h += '<button class="chip' + (cfgDraft.time === t ? ' on' : '') + '" data-t="' + t + '">' + t + ' ث</button>' });
+    h += '</div><div class="row wrap"><span class="muted" style="font-size:13px;width:64px">الانتقال</span>' +
+      '<button class="chip' + (!cfgDraft.auto ? ' on' : '') + '" data-auto="0">بأمر الوالد</button><button class="chip' + (cfgDraft.auto ? ' on' : '') + '" data-auto="1">تلقائي</button></div>' +
+      '<div class="muted" style="font-size:12px">يُضاف 10 ثوانٍ تلقائياً للتحضيري والأولى ابتدائي</div>' +
+      '<button class="btn gr" id="startGo"' + dis(js.length) + '>' + (inGame ? 'ابدأ جولة جديدة بهذه الإعدادات' : 'ابدأ المنافسة على التلفاز') + '</button></div>';
+
+    // ٥. استراحة يوتيوب
+    var all = CHANNELS.concat(myChannels());
+    if (breakSel.ch >= all.length) breakSel.ch = 0;
+    h += '<div class="card sec"><b>استراحة يوتيوب</b><div class="row wrap">';
+    all.forEach(function(c, i){ var own = i >= CHANNELS.length;
+      h += '<button class="chip' + (breakSel.ch === i ? ' on' : '') + '" data-ch="' + i + '">' + esc(c.name) + (own ? ' <span data-del="' + (i - CHANNELS.length) + '" aria-label="حذف" style="margin-right:4px;font-weight:800">×</span>' : '') + '</button>' });
+    h += '<button class="chip" id="lkToggle" style="background:#FFF;border:2px dashed #CBD3EA">' + (lk.open ? 'إخفاء' : '+ إضافة رابط') + '</button></div>';
+    if (lk.open) h += '<input id="lkName" class="inp" style="font-size:16px" maxlength="24" placeholder="الاسم (مثلاً: حلقات عمر وهناء)" value="' + esc(lk.name) + '">' +
+      '<input id="lkUrl" class="inp" style="font-size:14px;margin-top:8px;direction:ltr" placeholder="https://www.youtube.com/..." value="' + esc(lk.url) + '">' +
+      '<div class="muted" style="font-size:12px;margin-top:6px">رابط حلقة، أو قائمة تشغيل (فيه list=)، أو قناة يبدأ بـ channel/UC</div><button class="btn lt" id="lkAdd" style="margin-top:8px">إضافة</button>';
+    h += '<div class="row wrap" style="margin-top:6px"><span class="muted" style="font-size:13px;width:64px">المدة</span>';
+    [5, 10, 15, 20].forEach(function(m){ h += '<button class="chip' + (breakSel.min === m ? ' on' : '') + '" data-bm="' + m + '">' + m + ' د</button>' });
+    h += '</div><div class="row"><button class="btn grow" id="bGo" style="margin:4px 0 0 6px;background:#FFE9E9;color:#B42318;font-size:15px">' + (brk ? 'تشغيل هذه بدلاً منها' : '▶ تشغيل على التلفاز') + '</button>' +
+      '<button class="btn lt" id="bNext" style="width:auto;margin:4px 0 0 6px;font-size:15px"' + dis(brk) + '>⏭ التالية</button>' +
+      '<button class="btn lt" id="bMore" style="width:auto;margin:4px 0 0;font-size:15px"' + dis(brk) + '>+5 د</button></div>' +
+      '<button class="btn gr" id="bEnd"' + dis(brk) + '>إيقاف يوتيوب والعودة' + (inGame ? ' إلى الأسئلة' : '') + '</button></div>';
+
     ph.innerHTML = h; setNet(true);
-    Array.prototype.forEach.call(ph.querySelectorAll('[data-s]'), function(b){ b.onclick = function(){ cfgDraft.subj = b.getAttribute('data-s'); renderParent() } });
-    Array.prototype.forEach.call(ph.querySelectorAll('[data-m]'), function(b){ b.onclick = function(){ cfgDraft.mode = b.getAttribute('data-m'); renderParent() } });
-    Array.prototype.forEach.call(ph.querySelectorAll('[data-c]'), function(b){ b.onclick = function(){ cfgDraft.count = +b.getAttribute('data-c'); renderParent() } });
-    Array.prototype.forEach.call(ph.querySelectorAll('[data-t]'), function(b){ b.onclick = function(){ cfgDraft.time = +b.getAttribute('data-t'); renderParent() } });
-    var b;
-    Array.prototype.forEach.call(ph.querySelectorAll('[data-auto]'), function(x){ x.onclick = function(){ cfgDraft.auto = x.getAttribute('data-auto') === '1'; renderParent() } });
-    if ((b = $('startGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto}) };
-    if ((b = $('pauseGo'))) b.onclick = function(){ cmd({k: st.paused ? 'resume' : 'pause'}) };
-    if ((b = $('nextGo'))) b.onclick = function(){ cmd({k: 'next'}) };
-    if ((b = $('endGo'))) b.onclick = function(){ if (confirm('إنهاء المنافسة الآن؟')) cmd({k: 'end'}) };
-    if ((b = $('againGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto}) };
-    if ((b = $('homeGo'))) b.onclick = function(){ if (confirm('العودة إلى الصفحة الرئيسية؟ تُلغى المنافسة الحالية ويبقى اللاعبون متصلين.')) cmd({k: 'home'}) };
-    if ((b = $('lobbyGo'))) b.onclick = function(){ cmd({k: 'lobby'}) };
-    if ((b = $('brkGo'))) b.onclick = function(){ breakPick = true; renderParent() };
+
+    // ---------- الأحداث ----------
+    function on(sel, attr, fn){ Array.prototype.forEach.call(ph.querySelectorAll(sel), function(b){ b.onclick = function(ev){ fn(b.getAttribute(attr), ev) } }) }
+    function startCmd(){ return {k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto} }
+    function startBreakCmd(){ var c = all[breakSel.ch]; if (c) cmd({k: 'break', src: {type: c.type, id: c.id, name: c.name}, min: breakSel.min}) }
+    on('[data-s]', 'data-s', function(v){ cfgDraft.subj = v; renderParent() });
+    on('[data-m]', 'data-m', function(v){ cfgDraft.mode = v; renderParent() });
+    on('[data-c]', 'data-c', function(v){ cfgDraft.count = +v; renderParent() });
+    on('[data-t]', 'data-t', function(v){ cfgDraft.time = +v; renderParent() });
+    on('[data-auto]', 'data-auto', function(v){ cfgDraft.auto = v === '1'; renderParent() });
+    on('[data-bm]', 'data-bm', function(v){ breakSel.min = +v; renderParent() });
+    on('[data-ch]', 'data-ch', function(v, ev){
+      var d = ev && ev.target && ev.target.getAttribute && ev.target.getAttribute('data-del');
+      if (d != null){ if (confirm('حذف هذا الرابط؟')){ var L = myChannels(); L.splice(+d, 1); saveChannels(L); breakSel.ch = 0 } renderParent(); return }
+      breakSel.ch = +v; renderParent();
+    });
+    $('nextGo').onclick = function(){ cmd({k: 'next'}) };
+    $('pauseGo').onclick = function(){ cmd({k: st && st.paused ? 'resume' : 'pause'}) };
+    $('endGo').onclick = function(){ if (confirm('إنهاء المنافسة الآن وعرض النتائج؟')) cmd({k: 'end'}) };
+    $('ytNow').onclick = function(){ if (brk) cmd({k: 'brkend'}); else startBreakCmd() };
+    $('homeGo').onclick = function(){ if (!inGame || confirm('العودة إلى الصفحة الرئيسية؟ تُلغى المنافسة الحالية ويبقى اللاعبون متصلين.')) cmd({k: 'home'}) };
+    $('startGo').onclick = function(){ if (!inGame || confirm('بدء جولة جديدة؟ تُلغى نقاط الجولة الحالية.')) cmd(startCmd()) };
+    $('bGo').onclick = startBreakCmd;
+    $('bNext').onclick = function(){ cmd({k: 'brknext'}) };
+    $('bMore').onclick = function(){ cmd({k: 'brkmore'}); toast('أُضيفت 5 دقائق') };
+    $('bEnd').onclick = function(){ cmd({k: 'brkend'}) };
+    $('lkToggle').onclick = function(){ lk.open = !lk.open; renderParent() };
+    if (lk.open){
+      var nI = $('lkName'), uI = $('lkUrl');
+      nI.oninput = function(){ lk.name = nI.value }; uI.oninput = function(){ lk.url = uI.value };
+      nI.onblur = uI.onblur = function(){ setTimeout(function(){ if (pendingRender) renderParent() }, 50) };
+      $('lkAdd').onclick = function(){
+        var nm = (lk.name || '').trim(), src = ytSource(lk.url);
+        if (!src){ toast('الرابط غير مفهوم — افتح الحلقة في يوتيوب، ثم «مشاركة» ← «نسخ الرابط»'); return }
+        if (!nm) nm = src.type === 'video' ? 'حلقة مختارة' : 'قائمة مختارة';
+        var L = myChannels(); L.push({name: nm, type: src.type, id: src.id}); saveChannels(L);
+        breakSel.ch = CHANNELS.length + L.length - 1; lk = {name: '', url: '', open: false};
+        if (document.activeElement) document.activeElement.blur();
+        toast('أُضيفت ✓'); renderParent();
+      };
+    }
   }
 
   if (code) enterRoom(); else screenCode();
