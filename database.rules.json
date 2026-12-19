@@ -1,0 +1,36 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$room.matches(/^[0-9]{4,6}$/)",
+        "tv": { ".validate": "newData.hasChild('on')" },
+        "parent": { ".validate": "newData.hasChild('on')" },
+        "players": {
+          "$n": {
+            ".validate": "$n.matches(/^[1-4]$/) && newData.hasChildren(['name', 'lvl', 'on'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+            "lvl": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8" },
+            "on": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "cmd": { ".validate": "newData.hasChildren(['k', 't']) && newData.child('k').isString() && newData.child('k').val().length <= 10" },
+        "st": { ".validate": "newData.hasChildren(['ph', 'k'])" },
+        "ans": {
+          "$n": {
+            ".validate": "$n.matches(/^[1-4]$/) && newData.hasChildren(['i', 'q'])",
+            "i": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+            "q": { ".validate": "newData.isNumber()" },
+            "at": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
