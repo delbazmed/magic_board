@@ -199,7 +199,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.5.1';
+var APP_VERSION = '0.6.0';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
@@ -335,8 +335,8 @@ function startTV(){
   function pushState(extra){
     var st = { ph: S.ph, qi: S.qi, total: S.list.length, turn: S.turn, sc: S.sc, paused: S.paused, cfg: S.cfg, k: now() };
     if (S.brk){ st.brk = {name: S.brk.name, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || ''} }
-    if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, lvl: S.q.lvl }; st.dur = S.dur }
-    if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, lvl: S.qs[qn].lvl }; st.dur = S.dur }
+    if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, big: S.q.big || '', lvl: S.q.lvl }; st.dur = S.dur }
+    if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, big: S.qs[qn].big || '', lvl: S.qs[qn].lvl }; st.dur = S.dur }
     if (S.revealed){ st.ans = S.ans; if (S.q) st.a = S.q.a; if (S.qs){ st.as = {}; for (var an in S.qs) st.as[an] = S.qs[an].a } }
     if (extra) for (var k in extra) st[k] = extra[k];
     DB.set(ROOM + '/st', st);
@@ -574,13 +574,14 @@ function startTV(){
       h += '<div class="pan col ' + (many ? 'h4' : 'h2') + '" style="border-color:' + bc + '">' +
         '<div class="row ph">' + p.svg + '<span>' + pname(n) + '</span><span class="lv">' + LEVELS[qq.lvl] + '</span><span class="pt" style="color:' + p.dk + '">' + (S.sc[n] || 0) + '</span></div>' +
         '<div class="pq col cen"><div class="disp" style="font-size:' + qfs + 'rem"' + dirAttr(qq.t) + '>' + fmt(qq.t) + '</div>';
+      if (qq.big) h += '<div class="disp" style="font-size:' + (many ? 4 : 5.5) + 'rem;line-height:1.1;color:#3F5BD9">' + esc(qq.big) + '</div>';
       if (qq.stars){ h += '<div class="row cen wrap pstars">'; for (var i = 0; i < qq.stars; i++) h += STAR; h += '</div>' }
       if (!rev) h += '<div class="muted" style="font-size:1.1rem;margin-top:.3rem">' + (answered ? 'أجاب ✓' : 'يفكّر…') + '</div>';
       else h += '<div class="pres" style="color:' + (ok ? '#1F7A5C' : '#C2410C') + '">' + (ok ? 'أحسنت +' + ((S.gain || {})[n] || 10) : (answered ? 'الإجابة الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi>' : 'انتهى الوقت — الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi>')) + '</div>';
       h += '</div><div class="row pops">';
       for (var k = 0; k < 4; k++){
         var op = P[k + 1], cls = 'pop2 row' + (rev ? (k === qq.a ? ' good' : ' dim') : '');
-        h += '<div class="' + cls + '" style="background:' + op.bg + ';border-color:' + op.c + '">' + op.svg + '<span class="disp" style="font-size:' + ofs + 'rem"' + dirAttr(qq.o[k]) + '>' + fmt(qq.o[k]) + '</span>' + (rev && S.ans[n] === k ? '<span class="mk">' + (k === qq.a ? '✓' : '✗') + '</span>' : '') + '</div>';
+        h += '<div class="' + cls + '" style="background:' + op.bg + ';border-color:' + op.c + '">' + op.svg + '<span class="disp" style="font-size:' + (String(qq.o[k]).length > 14 ? ofs * 0.75 : ofs) + 'rem"' + dirAttr(qq.o[k]) + '>' + fmt(qq.o[k]) + '</span>' + (rev && S.ans[n] === k ? '<span class="mk">' + (k === qq.a ? '✓' : '✗') + '</span>' : '') + '</div>';
       }
       h += '</div></div>';
     });
@@ -593,8 +594,8 @@ function startTV(){
     var turnHtml = S.turn ?
       '<span class="row turn" style="background:' + P[S.turn].bg + ';color:' + P[S.turn].dk + '">' + P[S.turn].svg + 'دور ' + pname(S.turn) + ' · ' + LEVELS[qq.lvl] + '</span>' :
       '<span class="row turn" style="background:#EEF2FF;color:#3F5BD9">سؤال مشترك · الكل يجيب</span>';
-    var stars = '';
-    if (qq.stars){ stars = '<div class="row cen stars wrap">'; for (var i = 0; i < qq.stars; i++) stars += STAR; stars += '</div>' }
+    var stars = qq.big ? '<div class="disp" style="font-size:7rem;line-height:1.1;color:#3F5BD9">' + esc(qq.big) + '</div>' : '';
+    if (qq.stars){ stars += '<div class="row cen stars wrap">'; for (var i = 0; i < qq.stars; i++) stars += STAR; stars += '</div>' }
     var opts = '';
     for (var k = 0; k < 4; k++){
       var p = P[k + 1], cls = 'opt row' + (rev ? (k === qq.a ? ' good' : ' dim') : '');
@@ -715,7 +716,7 @@ function startPhone(){
       if (!myq){ h += '<div class="card state col cen"><div class="bigtxt">انتظر السؤال القادم</div></div>' }
       else if (answeredQ === st.qi){ h += '<div class="card state col cen"><div class="bigtxt">تم إرسال إجابتك ✓</div><div class="muted">انتظر النتيجة على التلفاز</div></div>' }
       else {
-        h += '<div class="card qcardph disp"' + dirAttr(myq.t) + '>' + fmt(myq.t) + (myq.stars ? '<div style="font-size:26px;color:#FFB547">' + new Array(myq.stars + 1).join('★') + '</div>' : '') + '</div><div class="row grid2">';
+        h += '<div class="card qcardph disp"' + dirAttr(myq.t) + '>' + fmt(myq.t) + (myq.big ? '<div style="font-size:64px;line-height:1.1;color:#3F5BD9">' + esc(myq.big) + '</div>' : '') + (myq.stars ? '<div style="font-size:26px;color:#FFB547">' + new Array(myq.stars + 1).join('★') + '</div>' : '') + '</div><div class="row grid2">';
         for (var k2 = 0; k2 < 4; k2++){ var op2 = P[k2 + 1]; h += '<button class="tile ans col cen" data-k="' + k2 + '" style="background:' + op2.bg + ';border-color:' + op2.c + '">' + op2.svg + '<span' + dirAttr(myq.o[k2]) + '>' + fmt(myq.o[k2]) + '</span></button>' }
         h += '</div>';
       }
