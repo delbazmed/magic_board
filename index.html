@@ -151,9 +151,11 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <div id="toast"></div>
 
 <script src="qrcode.js"></script>
+<script src="firebase-app.js"></script>
+<script src="firebase-database.js"></script>
 <script>
 // ملاحظة: الكود مكتوب بصيغة يدعمها Chromium 56 (بدون ?. و ?? و spread للكائنات و padStart)
-var APP_VERSION = 'mb-test-1.1.0';
+var APP_VERSION = 'mb-test-1.2.0';
 var P = [
   {n:1, name:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
   {n:2, name:'البرتقالي', shape:'مثلث', c:'#F59E0B', bg:'#FFF4E0', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l21 38H3z" fill="#F59E0B"/></svg>'},
@@ -166,44 +168,76 @@ function toast(t){var e=$('toast');e.textContent=t;e.className='on';clearTimeout
 function arNum(n){return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})}
 
 // ===== قناة الاتصال =====
-// ntfy.sh: قناة عامة مجانية للاختبار فقط (التطبيق النهائي سيستعمل Firebase)
-// t=local: قناة محلية بين نافذتين على نفس الجهاز (للاختبار الآلي)
-var TRANSPORT = q('t') === 'local' ? 'local' : 'ntfy';
+// Firebase Realtime Database (مشروع magic-board-b850d) — نسخة 8.10.1 المتوافقة مع متصفح التلفاز
+// t=local: قناة محلية بين نافذتين على نفس الجهاز (للاختبار الآلي فقط)
+var TRANSPORT = q('t') === 'local' ? 'local' : 'fb';
+var FB_CONFIG = {
+  apiKey: "AIzaSyCoMgA7i4TiBzyNK2PYfRHUJaf9zkZ0a18",
+  authDomain: "magic-board-b850d.firebaseapp.com",
+  projectId: "magic-board-b850d",
+  storageBucket: "magic-board-b850d.firebasestorage.app",
+  messagingSenderId: "626941711630",
+  appId: "1:626941711630:web:0257d911b51166b2e1735f"
+};
+var DB_URLS = [
+  'https://magic-board-b850d-default-rtdb.europe-west1.firebasedatabase.app',
+  'https://magic-board-b850d-default-rtdb.firebaseio.com',
+  'https://magic-board-b850d-default-rtdb.asia-southeast1.firebasedatabase.app'
+];
+var dbReady = null;
+function getDb(){
+  if (dbReady) return dbReady;
+  // نجرب عناوين المناطق ونأخذ أول عنوان يجيب
+  dbReady = new Promise(function(resolve, reject){
+    var i = 0;
+    function next(){
+      if (i >= DB_URLS.length){ window.__lastErr = 'قاعدة البيانات غير موجودة'; reject(); return }
+      var u = DB_URLS[i++];
+      fetch(u + '/.json?shallow=true').then(function(r){
+        if (r.status === 200 || r.status === 401){
+          FB_CONFIG.databaseURL = u;
+          firebase.initializeApp(FB_CONFIG);
+          resolve(firebase.database());
+        } else next();
+      }).catch(next);
+    }
+    next();
+  });
+  return dbReady;
+}
 function Bus(code, me, onMsg, onState){
   var self = this;
-  self.code = code;
-  function topic(who){return 'magicboard-t-' + code + '-' + who}
   if (TRANSPORT === 'local'){
+    var key = function(who){ return 'mb-' + code + '-' + who };
     window.addEventListener('storage', function(e){
-      if (e.key === topic(me) && e.newValue){ try{ onMsg(JSON.parse(e.newValue).m) }catch(x){} }
+      if (e.key === key(me) && e.newValue){ try{ onMsg(JSON.parse(e.newValue).m) }catch(x){} }
     });
     setTimeout(function(){onState(true)}, 50);
     self.send = function(to, obj){
-      try{ localStorage.setItem(topic(to), JSON.stringify({m:obj, r:Math.random()})) }catch(x){}
+      try{ localStorage.setItem(key(to), JSON.stringify({m:obj, r:Math.random()})) }catch(x){}
       return Promise.resolve(true);
     };
     return;
   }
-  var es = null;
-  function open(){
-    try{ es = new EventSource('https://ntfy.sh/' + topic(me) + '/sse') }catch(x){ onState(false); return }
-    es.onopen = function(){onState(true)};
-    es.onerror = function(){onState(false)};
-    es.onmessage = function(e){
-      try{ var d = JSON.parse(e.data); if (d.event === 'message' || (!d.event && d.message)) onMsg(JSON.parse(d.message)) }catch(x){}
-    };
-  }
-  open();
+  var root = 'rooms/' + code + '/';
+  var ready = getDb().then(function(db){
+    db.ref('.info/connected').on('value', function(s){ onState(!!s.val()) });
+    var inbox = db.ref(root + me);
+    inbox.remove().then(function(){
+      inbox.on('child_added', function(s){
+        var v = s.val(); s.ref.remove();
+        try{ onMsg(v) }catch(x){}
+      });
+    });
+    return db;
+  }, function(){ onState(false); throw new Error('db') });
   self.send = function(to, obj){
-    var body = JSON.stringify(obj);
-    function viaGet(why){
-      return fetch('https://ntfy.sh/' + topic(to) + '/publish?message=' + encodeURIComponent(body))
-        .then(function(r){ if (!r.ok) window.__lastErr = why + ' / GET ' + r.status; return r.ok })
-        .catch(function(e){ window.__lastErr = why + ' / GET ' + (e && e.message || 'شبكة'); return false });
-    }
-    return fetch('https://ntfy.sh/' + topic(to), {method:'POST', body: body})
-      .then(function(r){ return r.ok ? true : viaGet('POST ' + r.status) })
-      .catch(function(e){ return viaGet('POST ' + (e && e.message || 'شبكة')) });
+    return ready.then(function(db){
+      return db.ref(root + to).push(obj).then(function(){ return true });
+    }).catch(function(e){
+      if (!window.__lastErr) window.__lastErr = (e && e.message) || 'خطأ في الإرسال';
+      return false;
+    });
   };
 }
 
