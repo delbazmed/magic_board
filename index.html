@@ -43,7 +43,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 .slot.on{border-style:solid;color:#1F2A44}
 .slot.on svg{opacity:1}
 .slot small{margin-right:auto;font-size:.9rem;font-weight:500;color:#4A5578}
-#lobbyMain{padding:2rem}
+#lobbyMain{padding:2rem;position:relative}
 #lobbyMain .big{font-size:3.4rem;line-height:1.25}
 #lobbyMain .sub{font-size:1.5rem;margin-top:.8rem}
 .steps{margin-top:2.2rem}
@@ -168,6 +168,12 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 #brkClock{background:#FFB547;color:#1F2A44;border-radius:5rem;padding:.4rem 1.4rem;font-size:1.8rem}
 #brkWrap{-webkit-flex:1 1 0;flex:1 1 0;background:#000;border-radius:1rem;overflow:hidden;position:relative}
 #brkWrap iframe{width:100%;height:100%;border:0;display:block}
+#brk.full{padding:0;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:20}
+#brk.full .bh{display:none}
+#brk.full #brkWrap{border-radius:0}
+#brkMini{display:none;position:absolute;top:1rem;left:1rem;z-index:3;background:rgba(31,42,68,.55);color:#FFF;border-radius:3rem;padding:.3rem 1rem;font-size:1.4rem}
+#brk.full #brkMini{display:block}
+#fsHint{position:absolute;bottom:.6rem;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);font-size:1rem;color:#4A5578;background:#FFF;border-radius:3rem;padding:.3rem 1.2rem;box-shadow:0 .1rem .5rem rgba(31,42,68,.08)}
 #brkMsg{position:absolute;left:0;top:0;width:100%;height:100%;color:#FFF;font-size:2rem;padding:3rem}
 .chs{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between}
 .ch{width:48.5%;margin-bottom:3%;border:2px solid #E3E8F5;border-radius:16px;background:#FFF;padding:12px 10px;font-family:inherit;text-align:right;cursor:pointer;color:#1F2A44}
@@ -199,7 +205,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.6.0';
+var APP_VERSION = '0.6.1';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
@@ -303,8 +309,19 @@ var SND = { join: function(){ tone([660, 880], .12) }, good: function(){ tone([5
 
 // ======================= منطق التلفاز =======================
 function fitTV(){ document.documentElement.style.fontSize = Math.min(window.innerWidth / 100, window.innerHeight / 56.25) + 'px' }
+function isFull(){ return !!(document.fullscreenElement || document.webkitFullscreenElement) }
+function goFull(){
+  if (isFull()) return;
+  var de = document.documentElement, f = de.requestFullscreen || de.webkitRequestFullscreen || de.webkitRequestFullScreen;
+  try{ if (f) f.call(de) }catch(x){}
+}
 function startTV(){
   fitTV(); window.addEventListener('resize', fitTV);
+  // ملء الشاشة: المتصفح يسمح به فقط بعد ضغطة على التلفاز نفسه (زر OK في الريموت)
+  document.addEventListener('keydown', function(e){ if (e.keyCode === 13) goFull() });
+  document.addEventListener('click', goFull);
+  function fsHint(){ var h = $('fsHint'); if (h) h.className = isFull() ? 'hide' : '' }
+  document.addEventListener('fullscreenchange', fsHint); document.addEventListener('webkitfullscreenchange', fsHint);
   var tv = $('tv'); tv.className = 'col';
   var code = String(1000 + Math.floor(Math.random() * 9000));
   var ROOM = 'rooms/' + code;
@@ -334,7 +351,7 @@ function startTV(){
   function joined(){ var r = []; for (var n = 1; n <= 4; n++){ var p = S.players[n]; if (p && p.on) r.push(n) } return r }
   function pushState(extra){
     var st = { ph: S.ph, qi: S.qi, total: S.list.length, turn: S.turn, sc: S.sc, paused: S.paused, cfg: S.cfg, k: now() };
-    if (S.brk){ st.brk = {name: S.brk.name, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || ''} }
+    if (S.brk){ st.brk = {name: S.brk.name, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || '', full: !!S.brkFull} }
     if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, big: S.q.big || '', lvl: S.q.lvl }; st.dur = S.dur }
     if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, big: S.qs[qn].big || '', lvl: S.qs[qn].lvl }; st.dur = S.dur }
     if (S.revealed){ st.ans = S.ans; if (S.q) st.a = S.q.a; if (S.qs){ st.as = {}; for (var an in S.qs) st.as[an] = S.qs[an].a } }
@@ -356,54 +373,82 @@ function startTV(){
     });
     return ytApi;
   }
+  // إيقاف المشغل نهائياً: نفرغ الإطار قبل حذفه حتى لا يبقى الفيديو عالقاً فوق الشاشة في متصفح التلفاز
+  function killPlayer(){
+    var f = null;
+    try{ if (ytP && ytP.stopVideo) ytP.stopVideo() }catch(x){}
+    try{ f = ytP && ytP.getIframe ? ytP.getIframe() : null }catch(x){}
+    if (!f) f = document.querySelector('#brkWrap iframe');
+    try{ if (f){ f.src = 'about:blank'; if (f.parentNode) f.parentNode.removeChild(f) } }catch(x){}
+    try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
+    ytP = null;
+  }
+  function makePlayer(){
+    if (!S.brk) return;
+    var src = S.brk.src, w = $('brkWrap');
+    if (!w) return;
+    if (!$('brkPlayer')){ var d = document.createElement('div'); d.id = 'brkPlayer'; w.insertBefore(d, w.firstChild) }
+    var pv = {autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1};
+    var opts = { width: '100%', height: '100%', playerVars: pv,
+      events: {
+        onReady: function(e){ brkStatus(''); try{ e.target.playVideo() }catch(x){} },
+        onStateChange: function(e){ if (e.data === 1 && S.brk){ S.brk.errs = 0; if (S.brkSt) brkStatus('') } },
+        onError: function(e){
+          if (!S.brk) return;
+          S.brk.errs++;
+          // في القوائم: نتخطى الحلقة الممنوعة تلقائياً، حتى 6 مرات متتالية
+          if (S.brk.src.type === 'list' && S.brk.errs < 6){ brkStatus('هذه الحلقة لا تُعرض خارج يوتيوب — ننتقل للتالية…'); setTimeout(function(){ brkNext(true) }, 1500) }
+          else brkStatus('صاحب هذا المحتوى منع تشغيله خارج يوتيوب (خطأ ' + e.data + ') — اختاروا قناة أو رابطاً آخر من هاتف الوالد');
+        }
+      }};
+    if (src.type === 'video') opts.videoId = src.id; else { pv.listType = 'playlist'; pv.list = src.id; pv.index = S.brk.idx || 0 }
+    ytP = new YT.Player('brkPlayer', opts);
+  }
+  // الحلقة التالية: نعيد إنشاء المشغل على الرقم التالي في القائمة (لا يعتمد على أوامر المشغل التي قد لا تصل في التلفاز)
+  function brkNext(auto){
+    if (!S.brk) return;
+    if (S.brk.src.type !== 'list'){ brkStatus('هذا رابط فيديو واحد — لا توجد حلقة تالية'); return }
+    S.brk.idx = (S.brk.idx || 0) + 1;
+    if (!auto) S.brk.errs = 0;
+    killPlayer();
+    brkStatus('الحلقة التالية…');
+    loadYt().then(makePlayer, function(){});
+  }
   function brkStatus(t){ S.brkSt = t; var m = $('brkMsg'); if (m){ m.textContent = t; m.className = t ? 'row cen disp' : 'hide' } pushState() }
   function startBreak(c){
-    if (S.brk){ clearTimeout(brkH); try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){} ytP = null; S.brk = null; var bx = $('brk'); if (bx) bx.parentNode.removeChild(bx) }
+    if (S.brk){ clearTimeout(brkH); killPlayer(); ytP = null; S.brk = null; var bx = $('brk'); if (bx) bx.parentNode.removeChild(bx) }
     if (S.ph === 'q' && !S.paused){ S.paused = true; S.autoPaused = true; clearTimeout(timerH) }
     clearTimeout(nextH);
     var src = c.src || CHANNELS[c.ch | 0] || CHANNELS[0];
-    S.brk = {src: src, name: src.name || 'يوتيوب', until: now() + (c.min || 10) * 60000, min: c.min || 10, errs: 0};
+    S.brk = {src: src, name: src.name || 'يوتيوب', until: now() + (c.min || 10) * 60000, min: c.min || 10, errs: 0, idx: 0};
     S.brkSt = 'جارٍ تحميل يوتيوب…';
     render(); pushState();
     loadYt().then(function(){
-      if (!S.brk) return;
-      var pv = {autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1};
-      var opts = { width: '100%', height: '100%', playerVars: pv,
-        events: {
-          onReady: function(e){ brkStatus(''); try{ e.target.playVideo() }catch(x){} },
-          onStateChange: function(e){ if (e.data === 1 && S.brk){ S.brk.errs = 0; if (S.brkSt) brkStatus('') } },
-          onError: function(e){
-            if (!S.brk) return;
-            S.brk.errs++;
-            // في القوائم: نتخطى الحلقة الممنوعة تلقائياً، حتى 6 مرات متتالية
-            if (S.brk.src.type === 'list' && S.brk.errs < 6){ brkStatus('هذه الحلقة لا تُعرض خارج يوتيوب — ننتقل للتالية…'); setTimeout(function(){ try{ ytP.nextVideo() }catch(x){} }, 1500) }
-            else brkStatus('صاحب هذا المحتوى منع تشغيله خارج يوتيوب (خطأ ' + e.data + ') — اختاروا قناة أو رابطاً آخر من هاتف الوالد');
-          }
-        }};
-      if (src.type === 'video') opts.videoId = src.id; else { pv.listType = 'playlist'; pv.list = src.id }
-      ytP = new YT.Player('brkPlayer', opts);
+      makePlayer();
     }, function(){ brkStatus('مشغل يوتيوب لا يعمل على متصفح هذا التلفاز — يمكنكم فتح تطبيق YouTube، والوقت يُحسب هنا') });
     brkTick();
   }
   function brkTick(){
     clearTimeout(brkH);
     if (!S.brk) return;
-    var left = Math.max(0, Math.ceil((S.brk.until - now()) / 1000)), el = $('brkClock');
-    if (el) el.textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+    var left = Math.max(0, Math.ceil((S.brk.until - now()) / 1000)), el = $('brkClock'), mi = $('brkMini');
+    var txt = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+    if (el) el.textContent = txt; if (mi) mi.textContent = txt;
     if (left <= 0){ endBreak(); return }
     brkH = setTimeout(brkTick, 1000);
   }
   function endBreak(){
     clearTimeout(brkH);
-    try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
-    ytP = null; S.brk = null; S.brkSt = '';
+    killPlayer();
+    ytP = null; S.brk = null; S.brkSt = ''; S.brkFull = false;
+    var bx = $('brk'); if (bx && bx.parentNode) bx.parentNode.removeChild(bx);
     if (S.autoPaused){ S.autoPaused = false; S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev' && S.cfg && S.cfg.auto) nextH = setTimeout(advance, 1500) }
     pushState(); render(); SND.join();
   }
   // العودة إلى الصفحة الرئيسية (رمز QR) من أي مرحلة، مع حفظ اللاعبين
   function goHome(){
     clearTimeout(timerH); clearTimeout(nextH); clearTimeout(brkH);
-    try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
+    killPlayer();
     ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false;
     S.ph = 'lobby'; S.q = null; S.qs = null; S.revealed = false; S.paused = false; S.list = []; S.qi = 0;
     DB.remove(ROOM + '/ans'); pushState(); render();
@@ -411,13 +456,14 @@ function startTV(){
   function onCmd(c){
     if (c.k === 'break'){ startBreak(c); return }
     if (c.k === 'brkend'){ if (S.brk) endBreak(); return }
-    if (c.k === 'brknext'){ try{ if (ytP && ytP.nextVideo) ytP.nextVideo() }catch(x){} return }
+    if (c.k === 'brknext'){ brkNext(false); return }
     if (c.k === 'brkmore'){ if (S.brk){ S.brk.until += 5 * 60000; pushState() } return }
     if (c.k === 'home'){ goHome(); return }
+    if (c.k === 'brkfull'){ S.brkFull = !S.brkFull; var bx = $('brk'); if (bx) bx.className = 'col' + (S.brkFull ? ' full' : ''); pushState(); return }
     if (c.k === 'start'){
       var js = joined(); if (!js.length){ return }
       clearTimeout(timerH); clearTimeout(nextH);
-      if (S.brk){ clearTimeout(brkH); try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){} ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false }
+      if (S.brk){ clearTimeout(brkH); killPlayer(); ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false }
       S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time, auto: !!c.auto };
       S.sc = {}; js.forEach(function(n){ S.sc[n] = 0 });
       S.used = {}; S.list = [];
@@ -537,7 +583,7 @@ function startTV(){
   }
   function renderBreak(){
     var ch = {name: S.brk.name};
-    tv.innerHTML = '<div id="brk" class="col"><div class="row sb bh"><div class="row"><span class="disp">استراحة</span><span style="margin-right:1rem">' + esc(ch.name) + '</span></div><span id="brkClock" class="disp">--:--</span></div>' +
+    tv.innerHTML = '<div id="brk" class="col' + (S.brkFull ? ' full' : '') + '"><span id="brkMini" class="disp">--:--</span><div class="row sb bh"><div class="row"><span class="disp">استراحة</span><span style="margin-right:1rem">' + esc(ch.name) + '</span></div><span id="brkClock" class="disp">--:--</span></div>' +
       '<div id="brkWrap"><div id="brkPlayer"></div><div id="brkMsg" class="row cen disp">' + esc(S.brkSt || '') + '</div></div></div>';
     brkTick();
   }
@@ -549,6 +595,7 @@ function startTV(){
       '<div class="muted" style="font-size:1.05rem;margin-top:.8rem">أو أدخل رمز الغرفة</div><div id="roomCode" class="disp">' + code + '</div>' + slotsHtml() + '</div>' +
       '<div id="lobbyMain" class="tcard col cen grow"><div class="disp big">' + (js.length ? 'مرحباً ' + js.map(pname).join(' و ') + '!' : 'مرحباً بكم في السبورة السحرية') + '</div>' +
       '<div class="sub muted">' + (S.parent ? (js.length ? 'الوالد يختار المادة ثم يضغط «ابدأ»' : 'في انتظار اللاعبين…') : 'يدخل الوالد أولاً من هاتفه، ثم اللاعبون') + '</div>' +
+      '<div id="fsHint" class="' + (isFull() ? 'hide' : '') + '">اضغط زر OK في الريموت لملء الشاشة</div>' +
       '<div class="row steps"><div class="step col cen"><b>1</b><span>امسح الرمز بالهاتف</span></div><div class="step col cen"><b>2</b><span>اختر شكلك ومستواك</span></div><div class="step col cen"><b>3</b><span>أجب قبل انتهاء الوقت</span></div></div>' +
       '</div></div>';
   }
@@ -828,7 +875,8 @@ function startPhone(){
       '<input id="lkUrl" class="inp" style="font-size:14px;margin-top:8px;direction:ltr" placeholder="https://www.youtube.com/..." value="' + esc(lk.url) + '">' +
       '<div class="muted" style="font-size:12px;margin-top:6px">رابط حلقة، أو قائمة تشغيل (فيه list=)، أو قناة يبدأ بـ channel/UC</div><button class="btn lt" id="lkAdd" style="margin-top:8px">إضافة</button>';
     h += '<div class="row"><button class="btn" id="bGo" style="-webkit-flex:2 1 0;flex:2 1 0;background:#FFE9E9;color:#B42318">' + (brk ? 'تشغيل المختار بدلاً منها' : '▶ تشغيل على التلفاز') + '</button>' +
-      '<button class="btn lt" id="bNext"' + dis(brk) + '>⏭ التالية</button><button class="btn lt" id="bMore"' + dis(brk) + '>+5 د</button></div></div>';
+      '<button class="btn lt" id="bNext"' + dis(brk) + '>⏭ التالية</button><button class="btn lt" id="bMore"' + dis(brk) + '>+5 د</button></div>' +
+      '<button class="btn lt" id="bFull"' + dis(brk) + '>' + (brk && brk.full ? '▣ تصغير الفيديو' : '⛶ تكبير الفيديو لملء التلفاز') + '</button></div>';
     h += bar;
 
     ph.innerHTML = h; ph.className = 'parent'; setNet(true);
@@ -855,6 +903,7 @@ function startPhone(){
     $('bGo').onclick = startBreakCmd;
     $('bNext').onclick = function(){ cmd({k: 'brknext'}) };
     $('bMore').onclick = function(){ cmd({k: 'brkmore'}); toast('أُضيفت 5 دقائق') };
+    $('bFull').onclick = function(){ cmd({k: 'brkfull'}) };
     $('lkToggle').onclick = function(ev){ ev.preventDefault(); lk.open = !lk.open; renderParent() };
     if (lk.open){
       var nI = $('lkName'), uI = $('lkUrl');
