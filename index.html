@@ -141,6 +141,26 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 .mode.on{border-color:#5B7CFA;background:#EEF2FF}
 .cert{padding:22px 16px;text-align:center;border:3px solid #FFB547;background:#FFFDF6}
 .cert .disp{font-size:26px}
+/* نمط «الكل معاً، كلٌّ بمستواه» */
+.ptop2{margin-bottom:.8rem}
+.ptop2 .info{font-size:1.5rem;font-weight:700;color:#3F5BD9;background:#FFF;border-radius:5rem;padding:.5rem 1.4rem;margin-left:1rem}
+.panels{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-content:space-between;align-content:space-between;-webkit-flex:1 1 0;flex:1 1 0}
+.pan{width:49.4%;border-radius:1.4rem;border:.3rem solid;padding:1rem 1.2rem;background:#FFF;overflow:hidden}
+.pan.h2{height:100%}.pan.h4{height:48.8%}
+.pan .ph{font-size:1.3rem;font-weight:700;margin-bottom:.4rem}
+.pan .ph svg{width:2rem;height:2rem;margin-left:.6rem}
+.pan .ph .lv{font-size:1rem;font-weight:500;color:#4A5578;margin-right:.6rem}
+.pan .ph .pt{margin-right:auto;font-size:1.6rem}
+.pan .pq{line-height:1.25;text-align:center;-webkit-flex:1 1 0;flex:1 1 0}
+.pan .pstars svg{width:1.8rem;height:1.8rem;margin:0 .15rem}
+.pops{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between}
+.pop2{width:49%;margin-top:.5rem;border-radius:.9rem;border:.18rem solid;padding:.4rem .7rem}
+.pop2 svg{width:1.8rem;height:1.8rem;margin-left:.6rem;-webkit-flex-shrink:0;flex-shrink:0}
+.pop2.good{box-shadow:0 0 0 .3rem #22A06B}
+.pop2.dim{opacity:.3}
+.pop2 .mk{margin-right:auto;font-size:1.3rem;font-weight:800}
+.pres{font-size:1.4rem;font-weight:800;margin-top:.4rem;text-align:center}
+.qcardph{padding:14px 16px;margin-bottom:12px;text-align:center;font-size:24px;line-height:1.35}
 /* الاستراحة */
 #brk{position:absolute;left:0;top:0;width:100%;height:100%;background:#1F2A44;z-index:5;padding:1.2rem 2rem}
 #brk .bh{color:#FFF;font-size:1.6rem;margin-bottom:1rem}
@@ -169,7 +189,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.3.1';
+var APP_VERSION = '0.4.0';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
@@ -301,7 +321,8 @@ function startTV(){
     var st = { ph: S.ph, qi: S.qi, total: S.list.length, turn: S.turn, sc: S.sc, paused: S.paused, cfg: S.cfg, k: now() };
     if (S.brk){ st.brk = {ch: S.brk.ch, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || ''} }
     if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, lvl: S.q.lvl }; st.dur = S.dur }
-    if (S.revealed){ st.a = S.q.a; st.ans = S.ans }
+    if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, lvl: S.qs[qn].lvl }; st.dur = S.dur }
+    if (S.revealed){ st.ans = S.ans; if (S.q) st.a = S.q.a; if (S.qs){ st.as = {}; for (var an in S.qs) st.as[an] = S.qs[an].a } }
     if (extra) for (var k in extra) st[k] = extra[k];
     DB.set(ROOM + '/st', st);
   }
@@ -359,7 +380,7 @@ function startTV(){
     clearTimeout(timerH); clearTimeout(nextH); clearTimeout(brkH);
     try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
     ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false;
-    S.ph = 'lobby'; S.q = null; S.revealed = false; S.paused = false; S.list = []; S.qi = 0;
+    S.ph = 'lobby'; S.q = null; S.qs = null; S.revealed = false; S.paused = false; S.list = []; S.qi = 0;
     DB.remove(ROOM + '/ans'); pushState(); render();
   }
   function onCmd(c){
@@ -375,16 +396,30 @@ function startTV(){
       S.used = {}; S.list = [];
       // قائمة الأدوار: «كلٌّ بمستواه» = تناوب على اللاعبين، «مشترك» = الكل معاً
       for (var i = 0; i < c.count; i++) S.list.push(c.mode === 'lvl' ? js[i % js.length] : 0);
+      S.qs = null;
       S.qi = 0; S.paused = false; nextQuestion();
     } else if (c.k === 'pause'){ S.paused = true; clearTimeout(timerH); clearTimeout(nextH); pushState(); render() }
     else if (c.k === 'resume'){ S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev' && S.cfg.auto) nextH = setTimeout(advance, 1500); pushState(); render() }
     else if (c.k === 'next'){ if (S.ph === 'q') reveal(); else if (S.ph === 'rev'){ clearTimeout(nextH); S.paused = false; advance() } }
     else if (c.k === 'end'){ clearTimeout(timerH); clearTimeout(nextH); finish() }
-    else if (c.k === 'lobby'){ clearTimeout(timerH); clearTimeout(nextH); S.ph = 'lobby'; S.q = null; S.revealed = false; S.paused = false; DB.remove(ROOM + '/ans'); pushState(); render() }
+    else if (c.k === 'lobby'){ clearTimeout(timerH); clearTimeout(nextH); S.ph = 'lobby'; S.q = null; S.qs = null; S.revealed = false; S.paused = false; DB.remove(ROOM + '/ans'); pushState(); render() }
   }
   function lowestLevel(){ var m = 8; joined().forEach(function(n){ var l = S.players[n].lvl | 0; if (l < m) m = l }); return m }
   function nextQuestion(){
     S.turn = S.list[S.qi];
+    if (S.cfg.mode === 'par'){
+      // كل لاعب يأخذ سؤالاً من مستواه، والجميع يجيبون في نفس الوقت
+      S.qs = {}; var young = false;
+      joined().forEach(function(n){
+        var l = S.players[n] ? S.players[n].lvl | 0 : 0, qq = makeQuestion(S.cfg.subj, l, S.used);
+        qq.lvl = l; S.qs[n] = qq; if (l <= 1) young = true;
+      });
+      S.q = null; S.turn = 0; S.dur = S.cfg.time + (young ? 10 : 0);
+      S.ans = {}; S.revealed = false; S.ph = 'q'; S.t0 = now(); S.elapsed = 0;
+      DB.remove(ROOM + '/ans').then(function(){ pushState(); render() });
+      tick(); return;
+    }
+    S.qs = null;
     var lvl = S.turn ? (S.players[S.turn] ? S.players[S.turn].lvl | 0 : 0) : lowestLevel();
     S.q = makeQuestion(S.cfg.subj, lvl, S.used); S.q.lvl = lvl;
     // وقت أطول للصغار (التحضيري والأولى)
@@ -428,11 +463,11 @@ function startTV(){
     clearTimeout(timerH);
     S.ph = 'rev'; S.revealed = true;
     // النقاط: 10 للإجابة الصحيحة، وفي النمط المشترك مكافأة للأسرع (5، 3، 1)
-    var right = needed().filter(function(n){ return S.ans[n] === S.q.a });
+    var right = needed().filter(function(n){ return S.ans[n] === (S.qs ? (S.qs[n] ? S.qs[n].a : -1) : S.q.a) });
     right.sort(function(a, b){ return (S.ans['t' + a] || 0) - (S.ans['t' + b] || 0) });
     var bonus = [5, 3, 1];
     S.gain = {};
-    right.forEach(function(n, i){ var g = 10 + (S.turn ? 0 : (bonus[i] || 0)); S.sc[n] = (S.sc[n] || 0) + g; S.gain[n] = g });
+    right.forEach(function(n, i){ var g = 10 + ((S.turn || S.qs) ? 0 : (bonus[i] || 0)); S.sc[n] = (S.sc[n] || 0) + g; S.gain[n] = g });
     if (right.length) SND.good(); else SND.bad();
     pushState({gain: S.gain}); render();
     if (!S.paused && S.cfg.auto) nextH = setTimeout(advance, 3800);
@@ -443,7 +478,7 @@ function startTV(){
     if (S.qi >= S.list.length) finish(); else nextQuestion();
   }
   function finish(){
-    S.ph = 'end'; S.q = null; S.revealed = false;
+    S.ph = 'end'; S.q = null; S.qs = null; S.revealed = false;
     pushState(); render(); SND.win();
   }
   function ranking(){
@@ -499,7 +534,34 @@ function startTV(){
     h += '<div id="scoreFoot" class="muted">السؤال ' + (S.qi + 1) + ' من ' + S.list.length + '</div>';
     return h;
   }
+  function renderPar(){
+    var js = joined().filter(function(n){ return S.qs[n] }), rev = S.ph === 'rev', many = js.length > 2;
+    var qfs = many ? 2.1 : 3, ofs = many ? 1.5 : 2.1;
+    var h = header('<span class="pill">' + subjName(S.cfg.subj) + ' · الكل معاً</span>') +
+      '<div class="row sb ptop2"><span class="info">السؤال ' + (S.qi + 1) + ' من ' + S.list.length + '</span>' +
+      '<div class="muted" style="font-size:1.3rem">' + (rev ? (S.cfg.auto ? '' : (S.qi + 1 < S.list.length ? 'السؤال التالي من هاتف الوالد' : 'النتائج من هاتف الوالد')) : 'كل واحد يجيب على سؤاله من هاتفه') + '</div>' +
+      '<div id="tTimer" class="timer row cen disp">' + (rev ? '✓' : remaining()) + '</div></div><div class="row panels">';
+    js.forEach(function(n){
+      var qq = S.qs[n], p = P[n], ok = rev && S.ans[n] === qq.a, answered = S.ans[n] != null;
+      var bc = rev ? (ok ? '#22A06B' : '#F59E0B') : p.c;
+      h += '<div class="pan col ' + (many ? 'h4' : 'h2') + '" style="border-color:' + bc + '">' +
+        '<div class="row ph">' + p.svg + '<span>' + pname(n) + '</span><span class="lv">' + LEVELS[qq.lvl] + '</span><span class="pt" style="color:' + p.dk + '">' + (S.sc[n] || 0) + '</span></div>' +
+        '<div class="pq col cen"><div class="disp" style="font-size:' + qfs + 'rem"' + dirAttr(qq.t) + '>' + fmt(qq.t) + '</div>';
+      if (qq.stars){ h += '<div class="row cen wrap pstars">'; for (var i = 0; i < qq.stars; i++) h += STAR; h += '</div>' }
+      if (!rev) h += '<div class="muted" style="font-size:1.1rem;margin-top:.3rem">' + (answered ? 'أجاب ✓' : 'يفكّر…') + '</div>';
+      else h += '<div class="pres" style="color:' + (ok ? '#1F7A5C' : '#C2410C') + '">' + (ok ? 'أحسنت +' + ((S.gain || {})[n] || 10) : (answered ? 'الإجابة الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi>' : 'انتهى الوقت — الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi>')) + '</div>';
+      h += '</div><div class="row pops">';
+      for (var k = 0; k < 4; k++){
+        var op = P[k + 1], cls = 'pop2 row' + (rev ? (k === qq.a ? ' good' : ' dim') : '');
+        h += '<div class="' + cls + '" style="background:' + op.bg + ';border-color:' + op.c + '">' + op.svg + '<span class="disp" style="font-size:' + ofs + 'rem"' + dirAttr(qq.o[k]) + '>' + fmt(qq.o[k]) + '</span>' + (rev && S.ans[n] === k ? '<span class="mk">' + (k === qq.a ? '✓' : '✗') + '</span>' : '') + '</div>';
+      }
+      h += '</div></div>';
+    });
+    h += '</div>' + (S.paused ? '<div id="pauseBox" class="row cen disp">⏸ استراحة قصيرة</div>' : '');
+    tv.innerHTML = h;
+  }
   function renderQ(){
+    if (S.qs) return renderPar();
     var qq = S.q, rev = S.ph === 'rev';
     var turnHtml = S.turn ?
       '<span class="row turn" style="background:' + P[S.turn].bg + ';color:' + P[S.turn].dk + '">' + P[S.turn].svg + 'دور ' + pname(S.turn) + ' · ' + LEVELS[qq.lvl] + '</span>' :
@@ -545,7 +607,7 @@ function startTV(){
     });
     var rest = '';
     r.slice(3).forEach(function(n){ rest += '<span class="row it">' + P[n].svg + pname(n) + ' — ' + (S.sc[n] || 0) + ' نقطة · شارك وتعلّم ★</span>' });
-    tv.innerHTML = '<div id="podium" class="col cen"><div class="disp ttl">انتهت المنافسة!</div><div class="muted" style="font-size:1.5rem">' + subjName(S.cfg.subj) + ' · ' + S.list.length + ' أسئلة · ' + (S.cfg.mode === 'lvl' ? 'كلٌّ بمستواه' : 'سؤال مشترك') + '</div>' +
+    tv.innerHTML = '<div id="podium" class="col cen"><div class="disp ttl">انتهت المنافسة!</div><div class="muted" style="font-size:1.5rem">' + subjName(S.cfg.subj) + ' · ' + S.list.length + ' أسئلة · ' + ({lvl: 'كلٌّ بمستواه بالتناوب', all: 'سؤال مشترك', par: 'الكل معاً، كلٌّ بمستواه'}[S.cfg.mode] || '') + '</div>' +
       '<div class="row pods">' + pods + '</div>' +
       '<div class="row rest sb"><div class="row">' + (rest || '<span class="muted">الشهادات وصلت إلى هواتف اللاعبين</span>') + '</div><span class="muted">جولة جديدة من هاتف الوالد</span></div></div>';
   }
@@ -621,6 +683,19 @@ function startPhone(){
       h += '<div class="card state col cen"><div class="bigtxt">استراحة</div><div class="muted">شاهدوا التلفاز، ونكمل بعد الاستراحة</div></div>';
     } else if (st.paused){
       h += '<div class="card state col cen"><div class="bigtxt">⏸ استراحة قصيرة</div><div class="muted">نكمل بعد قليل</div></div>';
+    } else if (phs === 'q' && st.qs){
+      var myq = st.qs[me];
+      if (!myq){ h += '<div class="card state col cen"><div class="bigtxt">انتظر السؤال القادم</div></div>' }
+      else if (answeredQ === st.qi){ h += '<div class="card state col cen"><div class="bigtxt">تم إرسال إجابتك ✓</div><div class="muted">انتظر النتيجة على التلفاز</div></div>' }
+      else {
+        h += '<div class="card qcardph disp"' + dirAttr(myq.t) + '>' + fmt(myq.t) + (myq.stars ? '<div style="font-size:26px;color:#FFB547">' + new Array(myq.stars + 1).join('★') + '</div>' : '') + '</div><div class="row grid2">';
+        for (var k2 = 0; k2 < 4; k2++){ var op2 = P[k2 + 1]; h += '<button class="tile ans col cen" data-k="' + k2 + '" style="background:' + op2.bg + ';border-color:' + op2.c + '">' + op2.svg + '<span' + dirAttr(myq.o[k2]) + '>' + fmt(myq.o[k2]) + '</span></button>' }
+        h += '</div>';
+      }
+    } else if (phs === 'rev' && st.qs){
+      var mq = st.qs[me], ga = st.gain && st.gain[me];
+      if (mq) h += '<div class="card state col cen" style="background:' + (ga ? '#E6F6EE' : '#FFF4E0') + '"><div class="bigtxt">' + (ga ? 'أحسنت! +' + ga : (st.ans && st.ans[me] != null ? 'ليست الإجابة الصحيحة' : 'انتهى الوقت')) + '</div><div class="muted">الإجابة الصحيحة: <bdi>' + fmt(mq.o[st.as[me]]) + '</bdi></div></div>';
+      else h += '<div class="card state col cen"><div class="bigtxt">انظر إلى التلفاز</div></div>';
     } else if (phs === 'q'){
       var mine = !st.turn || st.turn === me;
       if (!mine){
@@ -695,8 +770,9 @@ function startPhone(){
       SUBJECTS.forEach(function(s){ h += '<button class="chip' + (cfgDraft.subj === s.id ? ' on' : '') + '" data-s="' + s.id + '"' + (s.ready ? '' : ' disabled') + '>' + s.name + (s.ready ? '' : ' · قريباً') + '</button>' });
       h += '</div></div>';
       h += '<div class="card sec"><b>نمط المنافسة</b><div class="row">' +
-        '<button class="mode grow' + (cfgDraft.mode === 'lvl' ? ' on' : '') + '" data-m="lvl"><b>كلٌّ بمستواه</b><span>أدوار وأسئلة حسب سن كل طفل</span></button>' +
-        '<button class="mode grow' + (cfgDraft.mode === 'all' ? ' on' : '') + '" data-m="all"><b>سؤال مشترك</b><span>الكل يجيب معاً، والأسرع يربح أكثر</span></button></div></div>';
+        '<button class="mode grow' + (cfgDraft.mode === 'lvl' ? ' on' : '') + '" data-m="lvl"><b>كلٌّ بمستواه بالتناوب</b><span>أدوار وأسئلة حسب سن كل طفل</span></button>' +
+        '<button class="mode grow' + (cfgDraft.mode === 'all' ? ' on' : '') + '" data-m="all"><b>سؤال مشترك</b><span>الكل يجيب معاً، والأسرع يربح أكثر</span></button></div>' +
+        '<div class="row" style="margin-top:8px"><button class="mode grow' + (cfgDraft.mode === 'par' ? ' on' : '') + '" data-m="par"><b>الكل معاً، كلٌّ بمستواه</b><span>في نفس الوقت، وكل طفل على سؤال من مستواه</span></button></div></div>';
       h += '<div class="card sec"><b>عدد الأسئلة</b><div class="row">';
       [5, 10, 15, 20].forEach(function(c){ h += '<button class="chip' + (cfgDraft.count === c ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>' });
       h += '</div><b style="margin-top:6px">مدة السؤال</b><div class="row">';
@@ -708,7 +784,7 @@ function startPhone(){
       h += '<button class="btn gr" id="startGo"' + (js.length ? '' : ' disabled') + '>ابدأ المنافسة على التلفاز</button>';
       h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
     } else if (phs === 'q' || phs === 'rev'){
-      h += '<div class="card state col cen"><div class="bigtxt">السؤال ' + (st.qi + 1) + ' من ' + st.total + '</div><div class="muted">' + subjName(st.cfg.subj) + ' · ' + (st.turn ? 'دور ' + esc((players[st.turn] || {}).name || '') : 'سؤال مشترك') + '</div></div>';
+      h += '<div class="card state col cen"><div class="bigtxt">السؤال ' + (st.qi + 1) + ' من ' + st.total + '</div><div class="muted">' + subjName(st.cfg.subj) + ' · ' + (st.qs ? 'الكل معاً، كلٌّ بمستواه' : st.turn ? 'دور ' + esc((players[st.turn] || {}).name || '') : 'سؤال مشترك') + '</div></div>';
       var last = st.qi + 1 >= st.total;
       if (phs === 'rev') h += '<button class="btn gr" id="nextGo" style="font-size:22px;padding:20px">' + (last ? 'عرض النتائج والتتويج' : '▶ السؤال التالي') + '</button>';
       else h += '<button class="btn lt" id="nextGo">كشف الإجابة الآن</button>';
