@@ -1,0 +1,25 @@
+{
+  "hosting": {
+    "site": "mbdz",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "database.rules.json",
+      "README.md",
+      "**/.git/**",
+      "**/.github/**",
+      "**/.firebaserc",
+      "**/.nojekyll",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js)",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ]
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}
