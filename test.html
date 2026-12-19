@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Magic_Board — اختبار تقني</title>
+<meta name="theme-color" content="#F6F8FF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* متوافق مع متصفح تلفاز 2018 (Chromium 56): Flexbox فقط، بدون grid وبدون gap */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-serif}
+.disp{font-family:'Baloo Bhaijaan 2',Tajawal,Tahoma,sans-serif;font-weight:800}
+.hide{display:none!important}
+.row{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:horizontal;-webkit-flex-direction:row;flex-direction:row;-webkit-align-items:center;align-items:center}
+.col{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
+.grow{-webkit-flex:1 1 0;flex:1 1 0;min-width:0}
+.card{background:#FFFFFF;border-radius:1.6rem;box-shadow:0 .25rem 1rem rgba(31,42,68,.07)}
+.ok{color:#1F7A5C}.no{color:#C2410C}
+
+/* ===== التلفاز (تصميم 1920×1080 بوحدات vw) ===== */
+#tv{width:100rem;height:56.25rem;padding:2rem 3rem;overflow:hidden;margin:0 auto}
+#tv .hdr{-webkit-justify-content:space-between;justify-content:space-between;margin-bottom:1.6rem}
+#tv .brand svg{width:3.4rem;height:3.4rem;margin-left:1rem}
+#tv .brand span{font-size:2.2rem}
+#tv .pill{background:#FFFFFF;border-radius:5rem;padding:.6rem 1.6rem;font-size:1.3rem;font-weight:700;color:#3F5BD9}
+#tv .main{height:46rem;-webkit-align-items:stretch;align-items:stretch}
+#qrCard{width:22rem;padding:1.6rem;margin-left:1.8rem;-webkit-align-items:center;align-items:center;text-align:center}
+#qrCard .t{font-size:1.4rem;font-weight:700;margin-bottom:1rem}
+#qrBox{width:15rem;height:15rem;background:#FFF}
+#qrBox svg,#qrBox img{width:100%;height:100%;display:block}
+#qrCard .s{font-size:1.05rem;color:#4A5578;margin:1rem 0 .3rem}
+#roomCode{font-size:3.4rem;letter-spacing:.5rem;color:#3F5BD9;direction:ltr}
+#slots{width:100%;margin-top:1.2rem}
+.slot{border-radius:1rem;padding:.55rem .8rem;margin-bottom:.5rem;font-size:1.05rem;font-weight:700;border:.15rem dashed #CBD3EA;color:#5A6585;background:#FFF}
+.slot svg{width:1.6rem;height:1.6rem;margin-left:.7rem;opacity:.35}
+.slot.on{border-style:solid;color:#1F2A44}
+.slot.on svg{opacity:1}
+.slot b{margin-right:auto;font-size:.95rem}
+#stage{-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;text-align:center;padding:1.6rem}
+#stageIcon svg{width:17rem;height:17rem}
+#stageTitle{font-size:2.5rem;margin-top:1rem;line-height:1.3}
+#stageSub{font-size:1.4rem;color:#4A5578;margin-top:.5rem}
+#stage.flash{-webkit-animation:pop .35s ease-out;animation:pop .35s ease-out}
+@-webkit-keyframes pop{0%{-webkit-transform:scale(.85)}100%{-webkit-transform:scale(1)}}
+@keyframes pop{0%{transform:scale(.85)}100%{transform:scale(1)}}
+#counter{font-size:1.1rem;color:#4A5578;margin-top:1.2rem}
+#caps{width:30rem;margin-right:1.8rem;padding:1.4rem 1.6rem;overflow:hidden}
+#caps h2{margin:0 0 .8rem;font-size:1.6rem;color:#3F5BD9}
+.cap{-webkit-justify-content:space-between;justify-content:space-between;font-size:1.02rem;padding:.36rem 0;border-bottom:.08rem solid #EEF1F8}
+.cap:last-child{border-bottom:0}
+.cap i{font-style:normal;font-weight:700}
+#capSum{margin-top:.8rem;font-size:1.1rem;font-weight:700;padding:.6rem .8rem;border-radius:.8rem;background:#E6F6EE;color:#1F7A5C}
+
+/* ===== الهاتف ===== */
+#ph{max-width:480px;margin:0 auto;min-height:100vh;padding:16px;font-size:16px}
+#ph .card{border-radius:20px;box-shadow:0 2px 10px rgba(31,42,68,.07)}
+#ph .top{-webkit-justify-content:space-between;justify-content:space-between;padding:12px 14px;margin-bottom:14px}
+#ph .top svg{width:34px;height:34px;margin-left:8px}
+#ph .top .disp{font-size:20px}
+#net{font-size:13px;font-weight:700;border-radius:20px;padding:5px 10px;background:#FFF4E0;color:#9A5B00}
+#net.on{background:#E6F6EE;color:#1F7A5C}
+#ph h1{font-size:24px;margin:6px 0 4px;text-align:center}
+#ph .sub{font-size:15px;color:#4A5578;text-align:center;margin-bottom:14px}
+.pickWrap{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between}
+.big{width:48%;height:150px;margin-bottom:4%;border-radius:24px;border:3px solid;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;font-family:inherit;font-size:18px;font-weight:700;color:#1F2A44;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.big svg{width:72px;height:72px;margin-bottom:6px}
+.big:active{-webkit-transform:scale(.96);transform:scale(.96)}
+.big.ans{height:170px}
+.big.ans svg{width:90px;height:90px;margin:0}
+#meCard{padding:12px 14px;margin-bottom:14px;-webkit-justify-content:space-between;justify-content:space-between;font-weight:700}
+#meCard svg{width:30px;height:30px;margin-left:8px}
+#rtt{font-size:15px;color:#4A5578}
+#codeIn{width:100%;font-size:30px;text-align:center;letter-spacing:8px;padding:12px;border:2px solid #D9DFF2;border-radius:16px;font-family:inherit;direction:ltr}
+.btn{width:100%;margin-top:12px;padding:14px;border:0;border-radius:16px;background:#5B7CFA;color:#FFF;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn.lt{background:#EEF2FF;color:#3F5BD9}
+#rep{padding:14px;margin-top:6px;font-size:14px}
+#rep .cap{font-size:14px;padding:6px 0;border-bottom:1px solid #EEF1F8}
+#toast{position:fixed;bottom:18px;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#1F2A44;color:#FFF;padding:10px 18px;border-radius:14px;font-size:15px;opacity:0;-webkit-transition:opacity .3s;transition:opacity .3s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+
+/* ===== اختبار يوتيوب ===== */
+#yt{position:fixed;left:0;top:0;width:100%;height:100%;background:#1F2A44;z-index:20;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
+#ytWrap{width:80%;height:80%;background:#000}
+#ytWrap iframe{width:100%;height:100%;border:0}
+#ytStat{color:#FFF;font-size:1.4rem;margin-top:1rem}
+#ytCard{padding:14px;margin-top:12px}
+#ytCard b{font-size:16px}
+#ytUrl{width:100%;margin-top:8px;padding:10px;border:2px solid #D9DFF2;border-radius:12px;font-size:14px;direction:ltr;font-family:inherit}
+#ytCard .row .btn{margin-top:10px;width:auto;-webkit-flex:1 1 0;flex:1 1 0}#ytPlay{-webkit-flex:2 1 0!important;flex:2 1 0!important}
+#ytCard .row .btn + .btn{margin-right:8px}
+#ytRes{margin-top:10px;font-size:15px;font-weight:700;color:#4A5578}
+</style>
+</head>
+<body>
+
+<!-- ================== شاشة التلفاز ================== -->
+<div id="tv" class="col hide">
+  <div class="row hdr">
+    <div class="row brand">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>
+      <span class="disp" dir="ltr">Magic_Board</span>
+    </div>
+    <span class="pill">الاختبار التقني — ربط التلفاز بالهاتف</span>
+  </div>
+  <div class="row main">
+    <div id="qrCard" class="card col">
+      <div class="t">امسح الرمز بالهاتف</div>
+      <div id="qrBox"></div>
+      <div class="s">أو أدخل رمز الغرفة</div>
+      <div id="roomCode" class="disp">----</div>
+      <div id="slots"></div>
+    </div>
+    <div id="stage" class="card col grow">
+      <div id="stageIcon"></div>
+      <div id="stageTitle" class="disp">في انتظار الهاتف…</div>
+      <div id="stageSub">اضغط على أي شكل في الهاتف وسيظهر هنا فوراً</div>
+      <div id="counter"></div>
+    </div>
+    <div id="caps" class="card col">
+      <h2 class="disp">قدرات متصفح التلفاز</h2>
+      <div id="capList"></div>
+      <div id="capSum"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================== شاشة الهاتف ================== -->
+<div id="ph" class="hide">
+  <div class="card row top">
+    <div class="row">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>
+      <span class="disp" dir="ltr">Magic_Board</span>
+    </div>
+    <span id="net">غير متصل</span>
+  </div>
+
+  <div id="stCode">
+    <h1 class="disp">أدخل رمز الغرفة</h1>
+    <div class="sub">الرمز ظاهر على شاشة التلفاز</div>
+    <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="رمز الغرفة">
+    <button class="btn" id="codeGo">دخول</button>
+  </div>
+
+  <div id="stPick" class="hide">
+    <h1 class="disp">اختر لاعبك</h1>
+    <div class="sub">كل لاعب له لون وشكل</div>
+    <div class="row pickWrap" id="pickBox"></div>
+  </div>
+
+  <div id="stPlay" class="hide">
+    <div id="meCard" class="card row"><div class="row" id="meName"></div><span id="rtt">—</span></div>
+    <h1 class="disp">اضغط على شكل</h1>
+    <div class="sub">يجب أن يظهر فوراً على التلفاز</div>
+    <div class="row pickWrap" id="ansBox"></div>
+    <button class="btn lt" id="repBtn">عرض تقرير متصفح التلفاز</button>
+    <div id="rep" class="card hide"></div>
+    <div id="ytCard" class="card">
+      <b>اختبار مشغل يوتيوب على التلفاز</b>
+      <input id="ytUrl" value="https://www.youtube.com/watch?v=XqZsoesa55w" aria-label="رابط فيديو يوتيوب">
+      <div class="row"><button class="btn" id="ytPlay">تشغيل على التلفاز</button><button class="btn lt" id="ytStop">إيقاف</button></div>
+      <div id="ytRes">لم يبدأ الاختبار بعد</div>
+    </div>
+    <button class="btn lt" id="chgBtn">تغيير اللاعب</button>
+  </div>
+</div>
+<div id="yt" class="hide"><div id="ytWrap"><div id="ytPlayer"></div></div><div id="ytStat">جارٍ تحميل مشغل يوتيوب…</div></div>
+<div id="toast"></div>
+
+<script src="qrcode.js"></script>
+<script src="firebase-app.js"></script>
+<script src="firebase-database.js"></script>
+<script>
+// ملاحظة: الكود مكتوب بصيغة يدعمها Chromium 56 (بدون ?. و ?? و spread للكائنات و padStart)
+var APP_VERSION = 'mb-test-1.3.0';
+var P = [
+  {n:1, name:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
+  {n:2, name:'البرتقالي', shape:'مثلث', c:'#F59E0B', bg:'#FFF4E0', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l21 38H3z" fill="#F59E0B"/></svg>'},
+  {n:3, name:'البنفسجي', shape:'مربع', c:'#7C5CE6', bg:'#F1ECFF', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="6" fill="#7C5CE6"/></svg>'},
+  {n:4, name:'الأخضر', shape:'نجمة', c:'#22A06B', bg:'#E6F6EE', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 18l14-2z" fill="#22A06B"/></svg>'}
+];
+function $(id){return document.getElementById(id)}
+function q(k){var m=new RegExp('[?&]'+k+'=([^&#]*)').exec(location.search);return m?decodeURIComponent(m[1]):null}
+function toast(t){var e=$('toast');e.textContent=t;e.className='on';clearTimeout(toast.h);toast.h=setTimeout(function(){e.className=''},1800)}
+function arNum(n){return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})}
+
+// ===== قناة الاتصال =====
+// Firebase Realtime Database (مشروع magic-board-b850d) — نسخة 8.10.1 المتوافقة مع متصفح التلفاز
+// t=local: قناة محلية بين نافذتين على نفس الجهاز (للاختبار الآلي فقط)
+var TRANSPORT = q('t') === 'local' ? 'local' : 'fb';
+var FB_CONFIG = {
+  apiKey: "AIzaSyCoMgA7i4TiBzyNK2PYfRHUJaf9zkZ0a18",
+  authDomain: "magic-board-b850d.firebaseapp.com",
+  projectId: "magic-board-b850d",
+  storageBucket: "magic-board-b850d.firebasestorage.app",
+  messagingSenderId: "626941711630",
+  appId: "1:626941711630:web:0257d911b51166b2e1735f"
+};
+var DB_URLS = [
+  'https://magic-board-b850d-default-rtdb.europe-west1.firebasedatabase.app',
+  'https://magic-board-b850d-default-rtdb.firebaseio.com',
+  'https://magic-board-b850d-default-rtdb.asia-southeast1.firebasedatabase.app'
+];
+var dbReady = null;
+function getDb(){
+  if (dbReady) return dbReady;
+  // نجرب عناوين المناطق ونأخذ أول عنوان يجيب
+  dbReady = new Promise(function(resolve, reject){
+    var i = 0;
+    function next(){
+      if (i >= DB_URLS.length){ window.__lastErr = 'قاعدة البيانات غير موجودة'; reject(); return }
+      var u = DB_URLS[i++];
+      fetch(u + '/.json?shallow=true').then(function(r){
+        if (r.status === 200 || r.status === 401){
+          FB_CONFIG.databaseURL = u;
+          firebase.initializeApp(FB_CONFIG);
+          resolve(firebase.database());
+        } else next();
+      }).catch(next);
+    }
+    next();
+  });
+  return dbReady;
+}
+function Bus(code, me, onMsg, onState){
+  var self = this;
+  if (TRANSPORT === 'local'){
+    var key = function(who){ return 'mb-' + code + '-' + who };
+    window.addEventListener('storage', function(e){
+      if (e.key === key(me) && e.newValue){ try{ onMsg(JSON.parse(e.newValue).m) }catch(x){} }
+    });
+    setTimeout(function(){onState(true)}, 50);
+    self.send = function(to, obj){
+      try{ localStorage.setItem(key(to), JSON.stringify({m:obj, r:Math.random()})) }catch(x){}
+      return Promise.resolve(true);
+    };
+    return;
+  }
+  var root = 'rooms/' + code + '/';
+  var ready = getDb().then(function(db){
+    db.ref('.info/connected').on('value', function(s){ onState(!!s.val()) });
+    var inbox = db.ref(root + me);
+    inbox.remove().then(function(){
+      inbox.on('child_added', function(s){
+        var v = s.val(); s.ref.remove();
+        try{ onMsg(v) }catch(x){}
+      });
+    });
+    return db;
+  }, function(){ onState(false); throw new Error('db') });
+  self.send = function(to, obj){
+    return ready.then(function(db){
+      return db.ref(root + to).push(obj).then(function(){ return true });
+    }).catch(function(e){
+      if (!window.__lastErr) window.__lastErr = (e && e.message) || 'خطأ في الإرسال';
+      return false;
+    });
+  };
+}
+
+// ===== فحص قدرات المتصفح =====
+function canRun(src){ try{ new Function(src); return true }catch(x){ return false } }
+function cssOk(p, v){ try{ return !!(window.CSS && CSS.supports && CSS.supports(p, v)) }catch(x){ return false } }
+function engine(){
+  var ua = navigator.userAgent, m = /Chrome\/(\d+)/.exec(ua), t = /Tizen ([\d.]+)/.exec(ua);
+  var s = m ? 'Chromium ' + m[1] : (t ? 'Tizen ' + t[1] : 'غير معروف');
+  if (t && m) s = 'Tizen ' + t[1] + ' · Chromium ' + m[1];
+  return s;
+}
+function getCaps(){
+  var ls=false; try{ localStorage.setItem('_mb','1'); localStorage.removeItem('_mb'); ls=true }catch(x){}
+  var de = document.documentElement;
+  return [
+    {k:'المحرك', v:engine(), info:true},
+    {k:'الشاشة', v:window.innerWidth + '×' + window.innerHeight + ' · كثافة ' + (window.devicePixelRatio || 1), info:true},
+    {k:'الاتصال اللحظي (EventSource)', ok: typeof EventSource !== 'undefined', need:true},
+    {k:'الاتصال اللحظي (WebSocket)', ok: typeof WebSocket !== 'undefined', need:true},
+    {k:'طلبات الشبكة (fetch)', ok: typeof fetch === 'function', need:true},
+    {k:'الوعود (Promise)', ok: typeof Promise === 'function', need:true},
+    {k:'جافاسكريبت ES6 (class والأسهم)', ok: canRun('class A{}; var f=()=>1; let x=`a`;'), need:true},
+    {k:'الدوال غير المتزامنة (async)', ok: canRun('async function f(){await 1}'), need:true},
+    {k:'الصيغ الحديثة (?. و ??)', ok: canRun('var a={}; var b=a?.x ?? 1;'), need:false},
+    {k:'تخطيط Flexbox', ok: cssOk('display','flex'), need:true},
+    {k:'متغيرات CSS', ok: cssOk('--a','1'), need:true},
+    {k:'تخطيط Grid', ok: cssOk('display','grid'), need:false},
+    {k:'الرسم (Canvas)', ok: !!document.createElement('canvas').getContext, need:true},
+    {k:'الأصوات (Web Audio)', ok: !!(window.AudioContext || window.webkitAudioContext), need:true},
+    {k:'قراءة النص بصوت', ok: !!window.speechSynthesis, need:false},
+    {k:'الحفظ المحلي (localStorage)', ok: ls, need:true},
+    {k:'ملء الشاشة', ok: !!(de.requestFullscreen || de.webkitRequestFullscreen), need:false}
+  ];
+}
+function capsHtml(list){
+  var h='', must=0, mustOk=0;
+  list.forEach(function(c){
+    if (c.info){ h += '<div class="row cap"><span>'+c.k+'</span><i dir="ltr">'+c.v+'</i></div>'; return }
+    if (c.need){ must++; if (c.ok) mustOk++ }
+    h += '<div class="row cap"><span>'+c.k+(c.need?'':' <small style="color:#5A6585">(اختياري)</small>')+'</span><i class="'+(c.ok?'ok':'no')+'">'+(c.ok?'✓ مدعوم':'✗ غير مدعوم')+'</i></div>';
+  });
+  return {h:h, must:must, ok:mustOk};
+}
+
+// ===== صوت قصير عند وصول ضغطة =====
+var AC = null;
+function beep(n){
+  try{
+    if (!AC){ var C = window.AudioContext || window.webkitAudioContext; if (!C) return; AC = new C() }
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.value = [523,659,784,988][n-1] || 600;
+    g.gain.value = 0.08; o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + 0.15);
+  }catch(x){}
+}
+
+// ===== مشغل يوتيوب (اختبار) =====
+var ytApi = null, ytP = null, ytTimer = null;
+function loadYtApi(){
+  if (ytApi) return ytApi;
+  ytApi = new Promise(function(res, rej){
+    if (window.YT && window.YT.Player) { res(); return }
+    window.onYouTubeIframeAPIReady = function(){ res() };
+    var sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = function(){ rej('api-load') };
+    document.head.appendChild(sc);
+  });
+  return ytApi;
+}
+function ytStop(){
+  clearTimeout(ytTimer);
+  try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
+  ytP = null;
+  $('ytWrap').innerHTML = '<div id="ytPlayer"></div>';
+  $('yt').className = 'hide';
+}
+function ytPlay(vid, report){
+  ytStop();
+  $('yt').className = ''; $('ytStat').textContent = 'جارٍ تحميل مشغل يوتيوب…';
+  var done = false;
+  function rep(st, txt){ $('ytStat').textContent = txt; report(st) }
+  ytTimer = setTimeout(function(){ if (!done) rep('timeout', 'لم يجهز المشغل خلال ١٥ ثانية') }, 15000);
+  loadYtApi().then(function(){
+    ytP = new YT.Player('ytPlayer', {
+      width: '100%', height: '100%', videoId: vid,
+      playerVars: {autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, controls: 1},
+      events: {
+        onReady: function(e){ done = true; clearTimeout(ytTimer); rep('ready', 'المشغل جاهز ✓'); try{ e.target.playVideo() }catch(x){} },
+        onStateChange: function(e){ if (e.data === 1) rep('playing', 'الفيديو يعمل ✓') },
+        onError: function(e){ done = true; clearTimeout(ytTimer); rep('error-' + e.data, 'خطأ من يوتيوب رقم ' + e.data) }
+      }
+    });
+  }, function(){ done = true; clearTimeout(ytTimer); rep('api-load', 'تعذر تحميل مكتبة يوتيوب') });
+}
+
+// ================== منطق التلفاز ==================
+function fitTV(){
+  var u = Math.min(window.innerWidth / 100, window.innerHeight / 56.25);
+  document.documentElement.style.fontSize = u + 'px';
+}
+function startTV(){
+  fitTV(); window.addEventListener('resize', fitTV);
+  $('tv').className = 'col';
+  var code = String(1000 + Math.floor(Math.random()*9000));
+  $('roomCode').textContent = code;
+  var url = location.origin + location.pathname + '?m=p&r=' + code + (TRANSPORT==='local' ? '&t=local' : '');
+  try{
+    var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    $('qrBox').innerHTML = qr.createSvgTag({cellSize:4, margin:2, scalable:true});
+  }catch(x){ $('qrBox').innerHTML = '<div style="font-size:1vw;padding:2vw">تعذر توليد رمز QR</div>' }
+  window.__phoneUrl = url;
+
+  var caps = getCaps(), ch = capsHtml(caps);
+  $('capList').innerHTML = ch.h;
+  var allOk = ch.ok === ch.must;
+  $('capSum').textContent = allOk ? 'النتيجة: كل الضروري مدعوم ('+arNum(ch.ok)+' من '+arNum(ch.must)+') ✓' : 'النتيجة: '+arNum(ch.ok)+' من '+arNum(ch.must)+' — يلزم حل بديل';
+  if (!allOk){ $('capSum').style.background='#FFF4E0'; $('capSum').style.color='#9A5B00' }
+
+  var players = {}, taps = 0;
+  function drawSlots(){
+    var h='';
+    P.forEach(function(p){
+      var on = !!players[p.n];
+      h += '<div class="row slot'+(on?' on':'')+'" style="'+(on?'background:'+p.bg+';border-color:'+p.c:'')+'">'+p.svg+'<span>'+(on?'اللاعب '+p.name:'مكان شاغر')+'</span><b>'+(on?'متصل ✓':'')+'</b></div>';
+    });
+    $('slots').innerHTML = h;
+  }
+  drawSlots();
+  var bus = new Bus(code, 'tv', function(m){
+    var p = P[(m.p||1)-1]; if (!p) return;
+    if (m.k === 'join'){
+      players[p.n] = true; drawSlots();
+      bus.send('ph' + p.n, {k:'hi'});
+      bus.send('ph' + p.n, {k:'rep', caps: caps});
+      toast('دخل اللاعب ' + p.name);
+    } else if (m.k === 'tap'){
+      var pl = P[(m.by||1)-1] || p;
+      players[pl.n] = true; drawSlots(); taps++;
+      bus.send('ph' + pl.n, {k:'ack', id:m.id});
+      $('stageIcon').innerHTML = p.svg;
+      $('stageTitle').textContent = 'اللاعب ' + pl.name + ' ضغط: ' + p.shape;
+      $('stageSub').textContent = m.rtt ? ('زمن الذهاب والإياب السابق: ' + arNum(m.rtt) + ' ملّي ثانية') : 'وصلت الضغطة ✓';
+      $('counter').textContent = 'عدد الضغطات المستلمة: ' + arNum(taps);
+      var st = $('stage'); st.className = 'card col grow'; void st.offsetWidth; st.className = 'card col grow flash';
+      beep(pl.n);
+    } else if (m.k === 'yt'){
+      ytPlay(m.v, function(st){ bus.send('ph' + (m.by||1), {k:'ytr', s:st}) });
+    } else if (m.k === 'ytstop'){
+      ytStop(); bus.send('ph' + (m.by||1), {k:'ytr', s:'stopped'});
+    } else if (m.k === 'bye'){
+      delete players[p.n]; drawSlots();
+    }
+  }, function(ok){
+    if (!ok) $('stageSub').textContent = 'تعذر الاتصال بالإنترنت… يحاول مجدداً';
+  });
+}
+
+// ================== منطق الهاتف ==================
+function startPhone(){
+  $('ph').className = '';
+  var code = q('r'), me = null, bus = null, sent = {}, lastRtt = 0, seq = 0;
+  function show(id){ ['stCode','stPick','stPlay'].forEach(function(s){ $(s).className = s===id ? '' : 'hide' }) }
+  function setNet(ok){ $('net').textContent = ok ? 'متصل' : 'غير متصل'; $('net').className = ok ? 'on' : '' }
+  function connectRoom(c){
+    code = c;
+    show('stPick');
+    var h='';
+    P.forEach(function(p){ h += '<button class="big" data-n="'+p.n+'" style="background:'+p.bg+';border-color:'+p.c+'">'+p.svg+'<span>'+p.name+'</span></button>' });
+    $('pickBox').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('#pickBox .big'), function(b){
+      b.onclick = function(){ choose(+b.getAttribute('data-n')) };
+    });
+  }
+  function choose(n){
+    me = P[n-1];
+    $('meName').innerHTML = me.svg + '<span>اللاعب ' + me.name + '</span>';
+    var h='';
+    P.forEach(function(p){ h += '<button class="big ans" data-n="'+p.n+'" aria-label="'+p.shape+'" style="background:'+p.bg+';border-color:'+p.c+'">'+p.svg+'</button>' });
+    $('ansBox').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('#ansBox .big'), function(b){
+      b.onclick = function(){ tap(+b.getAttribute('data-n')) };
+    });
+    show('stPlay');
+    bus = new Bus(code, 'ph' + n, onMsg, setNet);
+    var joined = false, tries = 0;
+    function tryJoin(){ if (joined || tries++ > 5) return; bus.send('tv', {k:'join', p:n}).then(function(ok){ if (!ok) toast('تعذر الدخول — ' + (window.__lastErr || '')) }); setTimeout(tryJoin, 4000) }
+    window.__markJoined = function(){ joined = true };
+    setTimeout(tryJoin, TRANSPORT==='local' ? 80 : 900);
+  }
+  function tap(shapeN){
+    var id = ++seq; sent[id] = Date.now();
+    var shapeP = P[shapeN-1];
+    bus.send('tv', {k:'tap', p: shapeN, by: me.n, id: id, rtt: lastRtt}).then(function(ok){ if (!ok) toast('لم يُرسل — ' + (window.__lastErr || 'تحقق من الإنترنت')) });
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+  function onMsg(m){
+    if (m.k === 'ack' && sent[m.id]){
+      lastRtt = Date.now() - sent[m.id]; delete sent[m.id];
+      $('rtt').textContent = 'الاستجابة: ' + arNum(lastRtt) + ' ملّي ثانية';
+    } else if (m.k === 'hi'){
+      if (window.__markJoined) window.__markJoined(); setNet(true); toast('تم الربط بالتلفاز ✓');
+    } else if (m.k === 'ytr'){
+      $('ytRes').textContent = YT_TXT[m.s] || ('النتيجة: ' + m.s);
+    } else if (m.k === 'rep'){
+      var ch = capsHtml(m.caps);
+      $('rep').innerHTML = '<b>تقرير متصفح التلفاز</b><div style="margin-top:6px">' + ch.h + '</div><div style="margin-top:8px;font-weight:700">الضروري المدعوم: ' + arNum(ch.ok) + ' من ' + arNum(ch.must) + '</div>';
+    }
+  }
+  function ytId(u){
+    var m = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/.exec(u) || /^([A-Za-z0-9_-]{11})$/.exec(u.trim());
+    return m ? m[1] : null;
+  }
+  var YT_TXT = {ready:'✅ المشغل جاهز على التلفاز', playing:'✅ الفيديو يعمل على التلفاز', stopped:'⏹️ توقف', timeout:'❌ المشغل لم يجهز (المتصفح قديم على الأرجح)', 'api-load':'❌ تعذر تحميل مكتبة يوتيوب في التلفاز', 'error-2':'❌ رابط غير صالح', 'error-5':'❌ المتصفح لا يشغّل هذا الفيديو', 'error-100':'❌ الفيديو غير موجود', 'error-101':'❌ صاحب الفيديو منع تشغيله خارج يوتيوب', 'error-150':'❌ صاحب الفيديو منع تشغيله خارج يوتيوب', 'error-153':'❌ يوتيوب رفض التشغيل من هذا الموقع'};
+  $('ytPlay').onclick = function(){
+    var id = ytId($('ytUrl').value || '');
+    if (!id){ toast('الرابط غير صحيح'); return }
+    if (!bus){ toast('اختر لاعباً أولاً'); return }
+    $('ytRes').textContent = '⏳ أُرسل… انظر إلى التلفاز';
+    bus.send('tv', {k:'yt', v:id, by: me.n});
+  };
+  $('ytStop').onclick = function(){ if (bus) bus.send('tv', {k:'ytstop', by: me.n}) };
+  $('repBtn').onclick = function(){ var r = $('rep'); r.className = r.className.indexOf('hide')>=0 ? 'card' : 'card hide'; if (!r.innerHTML) r.innerHTML = 'لم يصل التقرير بعد…' };
+  $('chgBtn').onclick = function(){ if (bus && me) bus.send('tv', {k:'bye', p:me.n}); location.reload() };
+  $('codeGo').onclick = function(){
+    var v = ($('codeIn').value || '').replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d) });
+    if (!/^\d{4}$/.test(v)){ toast('الرمز من ٤ أرقام'); return }
+    connectRoom(v);
+  };
+  if (code) connectRoom(code); else show('stCode');
+}
+
+// ===== الدور: هاتف إذا وُجد m=p أو كانت الشاشة ضيقة، وإلا تلفاز =====
+var role = q('m') === 'p' ? 'p' : (q('m') === 'tv' ? 'tv' : (window.innerWidth < 900 ? 'p' : 'tv'));
+if (role === 'p') startPhone(); else startTV();
+</script>
+</body>
+</html>
