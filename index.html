@@ -141,6 +141,19 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 .mode.on{border-color:#5B7CFA;background:#EEF2FF}
 .cert{padding:22px 16px;text-align:center;border:3px solid #FFB547;background:#FFFDF6}
 .cert .disp{font-size:26px}
+/* الاستراحة */
+#brk{position:absolute;left:0;top:0;width:100%;height:100%;background:#1F2A44;z-index:5;padding:1.2rem 2rem}
+#brk .bh{color:#FFF;font-size:1.6rem;margin-bottom:1rem}
+#brk .bh .disp{font-size:2rem}
+#brkClock{background:#FFB547;color:#1F2A44;border-radius:5rem;padding:.4rem 1.4rem;font-size:1.8rem}
+#brkWrap{-webkit-flex:1 1 0;flex:1 1 0;background:#000;border-radius:1rem;overflow:hidden;position:relative}
+#brkWrap iframe{width:100%;height:100%;border:0;display:block}
+#brkMsg{position:absolute;left:0;top:0;width:100%;height:100%;color:#FFF;font-size:2rem;padding:3rem}
+.chs{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between}
+.ch{width:48.5%;margin-bottom:3%;border:2px solid #E3E8F5;border-radius:16px;background:#FFF;padding:12px 10px;font-family:inherit;text-align:right;cursor:pointer;color:#1F2A44}
+.ch b{display:block;font-size:15px}
+.ch span{font-size:12px;color:#4A5578}
+.ch.on{border-color:#2E9E7B;background:#F0FAF5}
 #toast{position:fixed;bottom:18px;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#1F2A44;color:#FFF;padding:10px 18px;border-radius:14px;font-size:15px;opacity:0;-webkit-transition:opacity .3s;transition:opacity .3s;pointer-events:none;z-index:9;max-width:90%}
 #toast.on{opacity:1}
 </style>
@@ -156,13 +169,21 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.2.0';
+var APP_VERSION = '0.3.0';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
   {n:2, color:'البرتقالي', shape:'مثلث', c:'#F59E0B', bg:'#FFF4E0', dk:'#9A5B00', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l21 38H3z" fill="#F59E0B"/></svg>'},
   {n:3, color:'البنفسجي', shape:'مربع', c:'#7C5CE6', bg:'#F1ECFF', dk:'#5B3FC4', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="6" fill="#7C5CE6"/></svg>'},
   {n:4, color:'الأخضر', shape:'نجمة', c:'#22A06B', bg:'#E6F6EE', dk:'#1F7A5C', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 18l14-2z" fill="#22A06B"/></svg>'}
+];
+// قنوات الاستراحة (الوالد يختار) — تُعرض كقائمة تشغيل لآخر فيديوهات القناة
+var CHANNELS = [
+  {name: 'آدم ومشمش', note: 'تعلم العربية بالأغاني', id: 'UC2mcPN2YDX31oaLnfZScx_g'},
+  {name: 'تعلّم مع زكريا', note: 'حروف وأرقام بالعربية', id: 'UCtlcIZVBdFPSAtCoNZsTusg'},
+  {name: 'براعم', note: 'قناة ما قبل المدرسة', id: 'UC0ibUmXF-NuJN58wLusRIpA'},
+  {name: 'بيبي باص بالعربية', note: 'رسوم وأغانٍ تعليمية', id: 'UCHnhz7XCP6Zx6l22npF-yWA'},
+  {name: 'أغاني الأطفال', note: 'Kids Channel Arabic', id: 'UC1oB7n69LoOGUHuHgpfrwEw'}
 ];
 var STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 18l14-2z" fill="#FFB547"/></svg>';
 var PARENT_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="16" r="9" fill="#2E9E7B"/><path d="M8 44c0-10 7-16 16-16s16 6 16 16z" fill="#2E9E7B"/></svg>';
@@ -278,13 +299,66 @@ function startTV(){
   function joined(){ var r = []; for (var n = 1; n <= 4; n++){ var p = S.players[n]; if (p && p.on) r.push(n) } return r }
   function pushState(extra){
     var st = { ph: S.ph, qi: S.qi, total: S.list.length, turn: S.turn, sc: S.sc, paused: S.paused, cfg: S.cfg, k: now() };
+    if (S.brk){ st.brk = {ch: S.brk.ch, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || ''} }
     if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, lvl: S.q.lvl }; st.dur = S.dur }
     if (S.revealed){ st.a = S.q.a; st.ans = S.ans }
     if (extra) for (var k in extra) st[k] = extra[k];
     DB.set(ROOM + '/st', st);
   }
 
+  // ---------- الاستراحة (يوتيوب) ----------
+  var ytApi = null, ytP = null, brkH = null;
+  function loadYt(){
+    if (ytApi) return ytApi;
+    ytApi = new Promise(function(res, rej){
+      if (window.YT && window.YT.Player){ res(); return }
+      window.onYouTubeIframeAPIReady = function(){ res() };
+      var sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+      sc.onerror = function(){ ytApi = null; rej() };
+      document.head.appendChild(sc);
+      setTimeout(function(){ if (!(window.YT && window.YT.Player)) rej() }, 15000);
+    });
+    return ytApi;
+  }
+  function brkStatus(t){ S.brkSt = t; var m = $('brkMsg'); if (m){ m.textContent = t; m.className = t ? 'row cen disp' : 'hide' } pushState() }
+  function startBreak(c){
+    if (S.ph === 'q' && !S.paused){ S.paused = true; S.autoPaused = true; clearTimeout(timerH) }
+    clearTimeout(nextH);
+    S.brk = {ch: c.ch | 0, until: now() + (c.min || 10) * 60000, min: c.min || 10};
+    S.brkSt = 'جارٍ تحميل يوتيوب…';
+    render(); pushState();
+    var ch = CHANNELS[S.brk.ch] || CHANNELS[0];
+    loadYt().then(function(){
+      if (!S.brk) return;
+      ytP = new YT.Player('brkPlayer', { width: '100%', height: '100%',
+        playerVars: {listType: 'playlist', list: 'UU' + ch.id.substring(2), autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1},
+        events: {
+          onReady: function(e){ brkStatus(''); try{ e.target.playVideo() }catch(x){} },
+          onError: function(e){ brkStatus('تعذر تشغيل هذا الفيديو (خطأ ' + e.data + ') — جرّبوا «الحلقة التالية» أو قناة أخرى') }
+        }});
+    }, function(){ brkStatus('مشغل يوتيوب لا يعمل على متصفح هذا التلفاز — يمكنكم فتح تطبيق YouTube، والوقت يُحسب هنا') });
+    brkTick();
+  }
+  function brkTick(){
+    clearTimeout(brkH);
+    if (!S.brk) return;
+    var left = Math.max(0, Math.ceil((S.brk.until - now()) / 1000)), el = $('brkClock');
+    if (el) el.textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+    if (left <= 0){ endBreak(); return }
+    brkH = setTimeout(brkTick, 1000);
+  }
+  function endBreak(){
+    clearTimeout(brkH);
+    try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
+    ytP = null; S.brk = null; S.brkSt = '';
+    if (S.autoPaused){ S.autoPaused = false; S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev') nextH = setTimeout(advance, 1500) }
+    pushState(); render(); SND.join();
+  }
   function onCmd(c){
+    if (c.k === 'break'){ startBreak(c); return }
+    if (c.k === 'brkend'){ if (S.brk) endBreak(); return }
+    if (c.k === 'brknext'){ try{ if (ytP && ytP.nextVideo) ytP.nextVideo() }catch(x){} return }
+    if (c.k === 'brkmore'){ if (S.brk){ S.brk.until += 5 * 60000; pushState() } return }
     if (c.k === 'start'){
       var js = joined(); if (!js.length){ return }
       S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time };
@@ -385,9 +459,16 @@ function startTV(){
     return h;
   }
   function render(){
+    if (S.brk){ if (!$('brk')) renderBreak(); return }
     if (S.ph === 'lobby') return renderLobby();
     if (S.ph === 'q' || S.ph === 'rev') return renderQ();
     if (S.ph === 'end') return renderEnd();
+  }
+  function renderBreak(){
+    var ch = CHANNELS[S.brk.ch] || CHANNELS[0];
+    tv.innerHTML = '<div id="brk" class="col"><div class="row sb bh"><div class="row"><span class="disp">استراحة</span><span style="margin-right:1rem">' + esc(ch.name) + '</span></div><span id="brkClock" class="disp">--:--</span></div>' +
+      '<div id="brkWrap"><div id="brkPlayer"></div><div id="brkMsg" class="row cen disp">' + esc(S.brkSt || '') + '</div></div></div>';
+    brkTick();
   }
   function renderLobby(){
     var js = joined();
@@ -465,7 +546,7 @@ function subjName(id){ for (var i = 0; i < SUBJECTS.length; i++) if (SUBJECTS[i]
 // ======================= منطق الهاتف =======================
 function startPhone(){
   var ph = $('ph'); ph.className = '';
-  var code = q('r'), ROOM = null, role = null, me = 0, st = null, players = {}, cfgDraft = null, answeredQ = -1, lastPh = '';
+  var code = q('r'), ROOM = null, role = null, me = 0, st = null, players = {}, cfgDraft = null, answeredQ = -1, lastPh = '', breakPick = false, breakSel = null;
   var saved = {}; try{ saved = JSON.parse(localStorage.getItem('mb_me') || '{}') }catch(x){}
 
   function top(){ return '<div class="card row sb ptop"><div class="row">' + LOGO + '<span class="disp" dir="ltr">Magic_Board</span></div><span id="net">' + (ROOM ? 'الغرفة ' + code : 'غير متصل') + '</span></div>' }
@@ -526,6 +607,8 @@ function startPhone(){
     var phs = st ? st.ph : 'lobby';
     if (phs === 'lobby' || !st){
       h += '<div class="card state col cen">' + p.svg + '<div class="bigtxt">أنت جاهز!</div><div class="muted">انتظر حتى يبدأ الوالد المنافسة</div></div>';
+    } else if (st.brk){
+      h += '<div class="card state col cen"><div class="bigtxt">استراحة</div><div class="muted">شاهدوا التلفاز، ونكمل بعد الاستراحة</div></div>';
     } else if (st.paused){
       h += '<div class="card state col cen"><div class="bigtxt">⏸ استراحة قصيرة</div><div class="muted">نكمل بعد قليل</div></div>';
     } else if (phs === 'q'){
@@ -566,6 +649,31 @@ function startPhone(){
   function renderParent(){
     if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20};
     var phs = st ? st.ph : 'lobby', h = top();
+    function cmd(o){ o.t = now(); DB.set(ROOM + '/cmd', o) }
+    if (st && st.brk){
+      var chB = CHANNELS[st.brk.ch] || CHANNELS[0];
+      h += '<div class="card state col cen" style="background:#1F2A44;color:#FFF"><div class="bigtxt">استراحة: ' + esc(chB.name) + '</div><div style="opacity:.85">تبقّى نحو ' + Math.ceil(st.brk.left / 60) + ' دقيقة</div>' + (st.brk.msg ? '<div style="margin-top:8px;color:#FFB547">' + esc(st.brk.msg) + '</div>' : '') + '</div>';
+      h += '<button class="btn lt" id="bNext">⏭ الحلقة التالية</button><button class="btn lt" id="bMore">+ 5 دقائق</button><button class="btn gr" id="bEnd">إنهاء الاستراحة والعودة</button>';
+      ph.innerHTML = h; setNet(true);
+      $('bNext').onclick = function(){ cmd({k: 'brknext'}) };
+      $('bMore').onclick = function(){ cmd({k: 'brkmore'}); toast('أُضيفت 5 دقائق') };
+      $('bEnd').onclick = function(){ cmd({k: 'brkend'}) };
+      return;
+    }
+    if (breakPick){
+      if (!breakSel) breakSel = {ch: 0, min: 10};
+      h += '<div class="ph1 disp">استراحة يوتيوب</div><div class="psub">اختر القناة والمدة، وتعود المنافسة تلقائياً</div><div class="row chs">';
+      CHANNELS.forEach(function(c, i){ h += '<button class="ch' + (breakSel.ch === i ? ' on' : '') + '" data-ch="' + i + '"><b>' + esc(c.name) + '</b><span>' + esc(c.note) + '</span></button>' });
+      h += '</div><div class="card sec"><b>المدة</b><div class="row">';
+      [5, 10, 15, 20].forEach(function(m){ h += '<button class="chip' + (breakSel.min === m ? ' on' : '') + '" data-bm="' + m + '">' + m + ' دقائق</button>' });
+      h += '</div></div><button class="btn gr" id="bGo">ابدأ الاستراحة على التلفاز</button><button class="btn lt" id="bBack">رجوع</button>';
+      ph.innerHTML = h; setNet(true);
+      Array.prototype.forEach.call(ph.querySelectorAll('[data-ch]'), function(b){ b.onclick = function(){ breakSel.ch = +b.getAttribute('data-ch'); renderParent() } });
+      Array.prototype.forEach.call(ph.querySelectorAll('[data-bm]'), function(b){ b.onclick = function(){ breakSel.min = +b.getAttribute('data-bm'); renderParent() } });
+      $('bGo').onclick = function(){ breakPick = false; cmd({k: 'break', ch: breakSel.ch, min: breakSel.min}) };
+      $('bBack').onclick = function(){ breakPick = false; renderParent() };
+      return;
+    }
     var js = []; for (var n = 1; n <= 4; n++) if (players[n] && players[n].on) js.push(n);
     h += '<div class="card sec"><b>اللاعبون (' + js.length + ')</b>';
     if (!js.length) h += '<div class="muted" style="font-size:14px">لم يدخل أي لاعب بعد. يمسح الأطفال الرمز من هواتفهم.</div>';
@@ -584,16 +692,17 @@ function startPhone(){
       [10, 20, 30].forEach(function(t){ h += '<button class="chip' + (cfgDraft.time === t ? ' on' : '') + '" data-t="' + t + '">' + t + ' ثانية</button>' });
       h += '</div><div class="muted" style="font-size:13px">يُضاف 10 ثوانٍ تلقائياً للتحضيري والأولى ابتدائي</div></div>';
       h += '<button class="btn gr" id="startGo"' + (js.length ? '' : ' disabled') + '>ابدأ المنافسة على التلفاز</button>';
+      h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
     } else if (phs === 'q' || phs === 'rev'){
       h += '<div class="card state col cen"><div class="bigtxt">السؤال ' + (st.qi + 1) + ' من ' + st.total + '</div><div class="muted">' + subjName(st.cfg.subj) + ' · ' + (st.turn ? 'دور ' + esc((players[st.turn] || {}).name || '') : 'سؤال مشترك') + '</div></div>';
       h += '<button class="btn or" id="pauseGo">' + (st.paused ? '▶ استئناف' : '⏸ إيقاف مؤقت') + '</button>';
+      h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
       h += '<button class="btn lt" id="nextGo">⏭ السؤال التالي</button><button class="btn lt" id="endGo">⏹ إنهاء المنافسة</button>';
     } else if (phs === 'end'){
       h += '<div class="card state col cen"><div class="bigtxt">انتهت المنافسة ★</div><div class="muted">النتائج على التلفاز</div></div>';
-      h += '<button class="btn gr" id="againGo">جولة جديدة بنفس الإعدادات</button><button class="btn lt" id="lobbyGo">تغيير الإعدادات</button>';
+      h += '<button class="btn gr" id="againGo">جولة جديدة بنفس الإعدادات</button><button class="btn lt" id="lobbyGo">تغيير الإعدادات</button><button class="btn or" id="brkGo">استراحة يوتيوب</button>';
     }
     ph.innerHTML = h; setNet(true);
-    function cmd(o){ o.t = now(); DB.set(ROOM + '/cmd', o) }
     Array.prototype.forEach.call(ph.querySelectorAll('[data-s]'), function(b){ b.onclick = function(){ cfgDraft.subj = b.getAttribute('data-s'); renderParent() } });
     Array.prototype.forEach.call(ph.querySelectorAll('[data-m]'), function(b){ b.onclick = function(){ cfgDraft.mode = b.getAttribute('data-m'); renderParent() } });
     Array.prototype.forEach.call(ph.querySelectorAll('[data-c]'), function(b){ b.onclick = function(){ cfgDraft.count = +b.getAttribute('data-c'); renderParent() } });
@@ -605,6 +714,7 @@ function startPhone(){
     if ((b = $('endGo'))) b.onclick = function(){ if (confirm('إنهاء المنافسة الآن؟')) cmd({k: 'end'}) };
     if ((b = $('againGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time}) };
     if ((b = $('lobbyGo'))) b.onclick = function(){ cmd({k: 'lobby'}) };
+    if ((b = $('brkGo'))) b.onclick = function(){ breakPick = true; renderParent() };
   }
 
   if (code) enterRoom(); else screenCode();
