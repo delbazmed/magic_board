@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "mbdz",
+    "site": "mbdztv",
     "public": ".",
     "ignore": [
       "firebase.json",
