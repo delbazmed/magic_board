@@ -80,6 +80,18 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 #rep .cap{font-size:14px;padding:6px 0;border-bottom:1px solid #EEF1F8}
 #toast{position:fixed;bottom:18px;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#1F2A44;color:#FFF;padding:10px 18px;border-radius:14px;font-size:15px;opacity:0;-webkit-transition:opacity .3s;transition:opacity .3s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
+
+/* ===== اختبار يوتيوب ===== */
+#yt{position:fixed;left:0;top:0;width:100%;height:100%;background:#1F2A44;z-index:20;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
+#ytWrap{width:80%;height:80%;background:#000}
+#ytWrap iframe{width:100%;height:100%;border:0}
+#ytStat{color:#FFF;font-size:1.4rem;margin-top:1rem}
+#ytCard{padding:14px;margin-top:12px}
+#ytCard b{font-size:16px}
+#ytUrl{width:100%;margin-top:8px;padding:10px;border:2px solid #D9DFF2;border-radius:12px;font-size:14px;direction:ltr;font-family:inherit}
+#ytCard .row .btn{margin-top:10px;width:auto;-webkit-flex:1 1 0;flex:1 1 0}#ytPlay{-webkit-flex:2 1 0!important;flex:2 1 0!important}
+#ytCard .row .btn + .btn{margin-right:8px}
+#ytRes{margin-top:10px;font-size:15px;font-weight:700;color:#4A5578}
 </style>
 </head>
 <body>
@@ -145,9 +157,16 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
     <div class="row pickWrap" id="ansBox"></div>
     <button class="btn lt" id="repBtn">عرض تقرير متصفح التلفاز</button>
     <div id="rep" class="card hide"></div>
+    <div id="ytCard" class="card">
+      <b>اختبار مشغل يوتيوب على التلفاز</b>
+      <input id="ytUrl" value="https://www.youtube.com/watch?v=XqZsoesa55w" aria-label="رابط فيديو يوتيوب">
+      <div class="row"><button class="btn" id="ytPlay">تشغيل على التلفاز</button><button class="btn lt" id="ytStop">إيقاف</button></div>
+      <div id="ytRes">لم يبدأ الاختبار بعد</div>
+    </div>
     <button class="btn lt" id="chgBtn">تغيير اللاعب</button>
   </div>
 </div>
+<div id="yt" class="hide"><div id="ytWrap"><div id="ytPlayer"></div></div><div id="ytStat">جارٍ تحميل مشغل يوتيوب…</div></div>
 <div id="toast"></div>
 
 <script src="qrcode.js"></script>
@@ -155,7 +174,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="firebase-database.js"></script>
 <script>
 // ملاحظة: الكود مكتوب بصيغة يدعمها Chromium 56 (بدون ?. و ?? و spread للكائنات و padStart)
-var APP_VERSION = 'mb-test-1.2.0';
+var APP_VERSION = 'mb-test-1.3.0';
 var P = [
   {n:1, name:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
   {n:2, name:'البرتقالي', shape:'مثلث', c:'#F59E0B', bg:'#FFF4E0', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l21 38H3z" fill="#F59E0B"/></svg>'},
@@ -295,6 +314,45 @@ function beep(n){
   }catch(x){}
 }
 
+// ===== مشغل يوتيوب (اختبار) =====
+var ytApi = null, ytP = null, ytTimer = null;
+function loadYtApi(){
+  if (ytApi) return ytApi;
+  ytApi = new Promise(function(res, rej){
+    if (window.YT && window.YT.Player) { res(); return }
+    window.onYouTubeIframeAPIReady = function(){ res() };
+    var sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = function(){ rej('api-load') };
+    document.head.appendChild(sc);
+  });
+  return ytApi;
+}
+function ytStop(){
+  clearTimeout(ytTimer);
+  try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
+  ytP = null;
+  $('ytWrap').innerHTML = '<div id="ytPlayer"></div>';
+  $('yt').className = 'hide';
+}
+function ytPlay(vid, report){
+  ytStop();
+  $('yt').className = ''; $('ytStat').textContent = 'جارٍ تحميل مشغل يوتيوب…';
+  var done = false;
+  function rep(st, txt){ $('ytStat').textContent = txt; report(st) }
+  ytTimer = setTimeout(function(){ if (!done) rep('timeout', 'لم يجهز المشغل خلال ١٥ ثانية') }, 15000);
+  loadYtApi().then(function(){
+    ytP = new YT.Player('ytPlayer', {
+      width: '100%', height: '100%', videoId: vid,
+      playerVars: {autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, controls: 1},
+      events: {
+        onReady: function(e){ done = true; clearTimeout(ytTimer); rep('ready', 'المشغل جاهز ✓'); try{ e.target.playVideo() }catch(x){} },
+        onStateChange: function(e){ if (e.data === 1) rep('playing', 'الفيديو يعمل ✓') },
+        onError: function(e){ done = true; clearTimeout(ytTimer); rep('error-' + e.data, 'خطأ من يوتيوب رقم ' + e.data) }
+      }
+    });
+  }, function(){ done = true; clearTimeout(ytTimer); rep('api-load', 'تعذر تحميل مكتبة يوتيوب') });
+}
+
 // ================== منطق التلفاز ==================
 function fitTV(){
   var u = Math.min(window.innerWidth / 100, window.innerHeight / 56.25);
@@ -345,6 +403,10 @@ function startTV(){
       $('counter').textContent = 'عدد الضغطات المستلمة: ' + arNum(taps);
       var st = $('stage'); st.className = 'card col grow'; void st.offsetWidth; st.className = 'card col grow flash';
       beep(pl.n);
+    } else if (m.k === 'yt'){
+      ytPlay(m.v, function(st){ bus.send('ph' + (m.by||1), {k:'ytr', s:st}) });
+    } else if (m.k === 'ytstop'){
+      ytStop(); bus.send('ph' + (m.by||1), {k:'ytr', s:'stopped'});
     } else if (m.k === 'bye'){
       delete players[p.n]; drawSlots();
     }
@@ -397,11 +459,26 @@ function startPhone(){
       $('rtt').textContent = 'الاستجابة: ' + arNum(lastRtt) + ' ملّي ثانية';
     } else if (m.k === 'hi'){
       if (window.__markJoined) window.__markJoined(); setNet(true); toast('تم الربط بالتلفاز ✓');
+    } else if (m.k === 'ytr'){
+      $('ytRes').textContent = YT_TXT[m.s] || ('النتيجة: ' + m.s);
     } else if (m.k === 'rep'){
       var ch = capsHtml(m.caps);
       $('rep').innerHTML = '<b>تقرير متصفح التلفاز</b><div style="margin-top:6px">' + ch.h + '</div><div style="margin-top:8px;font-weight:700">الضروري المدعوم: ' + arNum(ch.ok) + ' من ' + arNum(ch.must) + '</div>';
     }
   }
+  function ytId(u){
+    var m = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/.exec(u) || /^([A-Za-z0-9_-]{11})$/.exec(u.trim());
+    return m ? m[1] : null;
+  }
+  var YT_TXT = {ready:'✅ المشغل جاهز على التلفاز', playing:'✅ الفيديو يعمل على التلفاز', stopped:'⏹️ توقف', timeout:'❌ المشغل لم يجهز (المتصفح قديم على الأرجح)', 'api-load':'❌ تعذر تحميل مكتبة يوتيوب في التلفاز', 'error-2':'❌ رابط غير صالح', 'error-5':'❌ المتصفح لا يشغّل هذا الفيديو', 'error-100':'❌ الفيديو غير موجود', 'error-101':'❌ صاحب الفيديو منع تشغيله خارج يوتيوب', 'error-150':'❌ صاحب الفيديو منع تشغيله خارج يوتيوب', 'error-153':'❌ يوتيوب رفض التشغيل من هذا الموقع'};
+  $('ytPlay').onclick = function(){
+    var id = ytId($('ytUrl').value || '');
+    if (!id){ toast('الرابط غير صحيح'); return }
+    if (!bus){ toast('اختر لاعباً أولاً'); return }
+    $('ytRes').textContent = '⏳ أُرسل… انظر إلى التلفاز';
+    bus.send('tv', {k:'yt', v:id, by: me.n});
+  };
+  $('ytStop').onclick = function(){ if (bus) bus.send('tv', {k:'ytstop', by: me.n}) };
   $('repBtn').onclick = function(){ var r = $('rep'); r.className = r.className.indexOf('hide')>=0 ? 'card' : 'card hide'; if (!r.innerHTML) r.innerHTML = 'لم يصل التقرير بعد…' };
   $('chgBtn').onclick = function(){ if (bus && me) bus.send('tv', {k:'bye', p:me.n}); location.reload() };
   $('codeGo').onclick = function(){
