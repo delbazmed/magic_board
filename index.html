@@ -169,7 +169,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="questions.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
-var APP_VERSION = '0.3.0';
+var APP_VERSION = '0.3.1';
 var LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="28" fill="#E9EEFF"/><rect x="20" y="28" width="80" height="56" rx="8" fill="#2E9E7B"/><path d="M32 70l14-22 10 14 8-10 12 18" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 96l26-26" stroke="#1F2A44" stroke-width="6" stroke-linecap="round"/><path d="M98 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFB547"/></svg>';
 var P = [null,
   {n:1, color:'الأزرق', shape:'دائرة', c:'#4F8EF7', bg:'#EAF2FF', dk:'#2F5FB8', svg:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#4F8EF7"/></svg>'},
@@ -351,25 +351,34 @@ function startTV(){
     clearTimeout(brkH);
     try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
     ytP = null; S.brk = null; S.brkSt = '';
-    if (S.autoPaused){ S.autoPaused = false; S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev') nextH = setTimeout(advance, 1500) }
+    if (S.autoPaused){ S.autoPaused = false; S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev' && S.cfg && S.cfg.auto) nextH = setTimeout(advance, 1500) }
     pushState(); render(); SND.join();
+  }
+  // العودة إلى الصفحة الرئيسية (رمز QR) من أي مرحلة، مع حفظ اللاعبين
+  function goHome(){
+    clearTimeout(timerH); clearTimeout(nextH); clearTimeout(brkH);
+    try{ if (ytP && ytP.destroy) ytP.destroy() }catch(x){}
+    ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false;
+    S.ph = 'lobby'; S.q = null; S.revealed = false; S.paused = false; S.list = []; S.qi = 0;
+    DB.remove(ROOM + '/ans'); pushState(); render();
   }
   function onCmd(c){
     if (c.k === 'break'){ startBreak(c); return }
     if (c.k === 'brkend'){ if (S.brk) endBreak(); return }
     if (c.k === 'brknext'){ try{ if (ytP && ytP.nextVideo) ytP.nextVideo() }catch(x){} return }
     if (c.k === 'brkmore'){ if (S.brk){ S.brk.until += 5 * 60000; pushState() } return }
+    if (c.k === 'home'){ goHome(); return }
     if (c.k === 'start'){
       var js = joined(); if (!js.length){ return }
-      S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time };
+      S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time, auto: !!c.auto };
       S.sc = {}; js.forEach(function(n){ S.sc[n] = 0 });
       S.used = {}; S.list = [];
       // قائمة الأدوار: «كلٌّ بمستواه» = تناوب على اللاعبين، «مشترك» = الكل معاً
       for (var i = 0; i < c.count; i++) S.list.push(c.mode === 'lvl' ? js[i % js.length] : 0);
       S.qi = 0; S.paused = false; nextQuestion();
     } else if (c.k === 'pause'){ S.paused = true; clearTimeout(timerH); clearTimeout(nextH); pushState(); render() }
-    else if (c.k === 'resume'){ S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev') nextH = setTimeout(advance, 1500); pushState(); render() }
-    else if (c.k === 'next'){ if (S.ph === 'q') reveal(); else if (S.ph === 'rev'){ clearTimeout(nextH); advance() } }
+    else if (c.k === 'resume'){ S.paused = false; if (S.ph === 'q'){ S.t0 = now() - (S.elapsed || 0); tick() } else if (S.ph === 'rev' && S.cfg.auto) nextH = setTimeout(advance, 1500); pushState(); render() }
+    else if (c.k === 'next'){ if (S.ph === 'q') reveal(); else if (S.ph === 'rev'){ clearTimeout(nextH); S.paused = false; advance() } }
     else if (c.k === 'end'){ clearTimeout(timerH); clearTimeout(nextH); finish() }
     else if (c.k === 'lobby'){ clearTimeout(timerH); clearTimeout(nextH); S.ph = 'lobby'; S.q = null; S.revealed = false; S.paused = false; DB.remove(ROOM + '/ans'); pushState(); render() }
   }
@@ -426,7 +435,7 @@ function startTV(){
     right.forEach(function(n, i){ var g = 10 + (S.turn ? 0 : (bonus[i] || 0)); S.sc[n] = (S.sc[n] || 0) + g; S.gain[n] = g });
     if (right.length) SND.good(); else SND.bad();
     pushState({gain: S.gain}); render();
-    if (!S.paused) nextH = setTimeout(advance, 3800);
+    if (!S.paused && S.cfg.auto) nextH = setTimeout(advance, 3800);
   }
   function advance(){
     if (S.paused) return;
@@ -509,6 +518,7 @@ function startTV(){
       var g = S.gain || {}, names = Object.keys(g);
       feed = names.length ? '<div class="feed" style="color:#1F7A5C">أحسنت ' + names.map(function(n){ return pname(n) + ' +' + g[n] }).join(' · ') + '</div>' :
         '<div class="feed" style="color:#C2410C">الإجابة الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi> — حاول في المرة القادمة</div>';
+      if (!S.cfg.auto) feed += '<div class="feed muted" style="font-size:1.2rem">' + (S.qi + 1 < S.list.length ? 'السؤال التالي من هاتف الوالد' : 'النتائج من هاتف الوالد') + '</div>';
     } else {
       var waiting = needed().filter(function(n){ return S.ans[n] == null });
       var done = needed().filter(function(n){ return S.ans[n] != null });
@@ -647,17 +657,18 @@ function startPhone(){
   }
   // ---------- الوالد ----------
   function renderParent(){
-    if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20};
+    if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20, auto: false};
     var phs = st ? st.ph : 'lobby', h = top();
     function cmd(o){ o.t = now(); DB.set(ROOM + '/cmd', o) }
     if (st && st.brk){
       var chB = CHANNELS[st.brk.ch] || CHANNELS[0];
       h += '<div class="card state col cen" style="background:#1F2A44;color:#FFF"><div class="bigtxt">استراحة: ' + esc(chB.name) + '</div><div style="opacity:.85">تبقّى نحو ' + Math.ceil(st.brk.left / 60) + ' دقيقة</div>' + (st.brk.msg ? '<div style="margin-top:8px;color:#FFB547">' + esc(st.brk.msg) + '</div>' : '') + '</div>';
-      h += '<button class="btn lt" id="bNext">⏭ الحلقة التالية</button><button class="btn lt" id="bMore">+ 5 دقائق</button><button class="btn gr" id="bEnd">إنهاء الاستراحة والعودة</button>';
+      h += '<button class="btn gr" id="bEnd">إنهاء الاستراحة والعودة</button><button class="btn lt" id="bNext">⏭ الحلقة التالية</button><button class="btn lt" id="bMore">+ 5 دقائق</button><button class="btn lt" id="bHome">العودة إلى الصفحة الرئيسية</button>';
       ph.innerHTML = h; setNet(true);
       $('bNext').onclick = function(){ cmd({k: 'brknext'}) };
       $('bMore').onclick = function(){ cmd({k: 'brkmore'}); toast('أُضيفت 5 دقائق') };
       $('bEnd').onclick = function(){ cmd({k: 'brkend'}) };
+      $('bHome').onclick = function(){ cmd({k: 'home'}) };
       return;
     }
     if (breakPick){
@@ -690,17 +701,23 @@ function startPhone(){
       [5, 10, 15, 20].forEach(function(c){ h += '<button class="chip' + (cfgDraft.count === c ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>' });
       h += '</div><b style="margin-top:6px">مدة السؤال</b><div class="row">';
       [10, 20, 30].forEach(function(t){ h += '<button class="chip' + (cfgDraft.time === t ? ' on' : '') + '" data-t="' + t + '">' + t + ' ثانية</button>' });
-      h += '</div><div class="muted" style="font-size:13px">يُضاف 10 ثوانٍ تلقائياً للتحضيري والأولى ابتدائي</div></div>';
+      h += '</div><div class="muted" style="font-size:13px">يُضاف 10 ثوانٍ تلقائياً للتحضيري والأولى ابتدائي</div>';
+      h += '<b style="margin-top:8px">الانتقال إلى السؤال التالي</b><div class="row">' +
+        '<button class="chip' + (!cfgDraft.auto ? ' on' : '') + '" data-auto="0">بأمر الوالد</button>' +
+        '<button class="chip' + (cfgDraft.auto ? ' on' : '') + '" data-auto="1">تلقائي بعد 4 ثوانٍ</button></div></div>';
       h += '<button class="btn gr" id="startGo"' + (js.length ? '' : ' disabled') + '>ابدأ المنافسة على التلفاز</button>';
       h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
     } else if (phs === 'q' || phs === 'rev'){
       h += '<div class="card state col cen"><div class="bigtxt">السؤال ' + (st.qi + 1) + ' من ' + st.total + '</div><div class="muted">' + subjName(st.cfg.subj) + ' · ' + (st.turn ? 'دور ' + esc((players[st.turn] || {}).name || '') : 'سؤال مشترك') + '</div></div>';
+      var last = st.qi + 1 >= st.total;
+      if (phs === 'rev') h += '<button class="btn gr" id="nextGo" style="font-size:22px;padding:20px">' + (last ? 'عرض النتائج والتتويج' : '▶ السؤال التالي') + '</button>';
+      else h += '<button class="btn lt" id="nextGo">كشف الإجابة الآن</button>';
       h += '<button class="btn or" id="pauseGo">' + (st.paused ? '▶ استئناف' : '⏸ إيقاف مؤقت') + '</button>';
       h += '<button class="btn or" id="brkGo">استراحة يوتيوب</button>';
-      h += '<button class="btn lt" id="nextGo">⏭ السؤال التالي</button><button class="btn lt" id="endGo">⏹ إنهاء المنافسة</button>';
+      h += '<button class="btn lt" id="endGo">⏹ إنهاء المنافسة</button><button class="btn lt" id="homeGo">العودة إلى الصفحة الرئيسية</button>';
     } else if (phs === 'end'){
       h += '<div class="card state col cen"><div class="bigtxt">انتهت المنافسة ★</div><div class="muted">النتائج على التلفاز</div></div>';
-      h += '<button class="btn gr" id="againGo">جولة جديدة بنفس الإعدادات</button><button class="btn lt" id="lobbyGo">تغيير الإعدادات</button><button class="btn or" id="brkGo">استراحة يوتيوب</button>';
+      h += '<button class="btn gr" id="againGo">جولة جديدة بنفس الإعدادات</button><button class="btn lt" id="lobbyGo">العودة إلى الصفحة الرئيسية</button><button class="btn or" id="brkGo">استراحة يوتيوب</button>';
     }
     ph.innerHTML = h; setNet(true);
     Array.prototype.forEach.call(ph.querySelectorAll('[data-s]'), function(b){ b.onclick = function(){ cfgDraft.subj = b.getAttribute('data-s'); renderParent() } });
@@ -708,11 +725,13 @@ function startPhone(){
     Array.prototype.forEach.call(ph.querySelectorAll('[data-c]'), function(b){ b.onclick = function(){ cfgDraft.count = +b.getAttribute('data-c'); renderParent() } });
     Array.prototype.forEach.call(ph.querySelectorAll('[data-t]'), function(b){ b.onclick = function(){ cfgDraft.time = +b.getAttribute('data-t'); renderParent() } });
     var b;
-    if ((b = $('startGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time}) };
+    Array.prototype.forEach.call(ph.querySelectorAll('[data-auto]'), function(x){ x.onclick = function(){ cfgDraft.auto = x.getAttribute('data-auto') === '1'; renderParent() } });
+    if ((b = $('startGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto}) };
     if ((b = $('pauseGo'))) b.onclick = function(){ cmd({k: st.paused ? 'resume' : 'pause'}) };
     if ((b = $('nextGo'))) b.onclick = function(){ cmd({k: 'next'}) };
     if ((b = $('endGo'))) b.onclick = function(){ if (confirm('إنهاء المنافسة الآن؟')) cmd({k: 'end'}) };
-    if ((b = $('againGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time}) };
+    if ((b = $('againGo'))) b.onclick = function(){ cmd({k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto}) };
+    if ((b = $('homeGo'))) b.onclick = function(){ if (confirm('العودة إلى الصفحة الرئيسية؟ تُلغى المنافسة الحالية ويبقى اللاعبون متصلين.')) cmd({k: 'home'}) };
     if ((b = $('lobbyGo'))) b.onclick = function(){ cmd({k: 'lobby'}) };
     if ((b = $('brkGo'))) b.onclick = function(){ breakPick = true; renderParent() };
   }
