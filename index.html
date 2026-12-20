@@ -677,7 +677,7 @@ function startTV(){
     return h;
   }
   function renderPar(){
-    var js = joined().filter(function(n){ return S.qs[n] }), rev = S.ph === 'rev', many = js.length > 2;
+    var js = Object.keys(S.qs).map(Number).filter(function(n){ return S.players[n] }).sort(), rev = S.ph === 'rev', many = js.length > 2;
     var qfs = many ? 2.1 : 3, ofs = many ? 1.5 : 2.1;
     var h = header('<span class="pill">' + subjName(S.cfg.subj) + ' · الكل معاً</span>') +
       '<div class="row sb ptop2"><span class="info">السؤال ' + (S.qi + 1) + ' من ' + S.list.length + '</span>' +
@@ -691,7 +691,7 @@ function startTV(){
         '<div class="pq col cen"><div class="disp" style="font-size:' + qfs + 'rem"' + dirAttr(qq.t) + '>' + fmt(qq.t) + '</div>';
       if (qq.big) h += '<div class="disp" style="font-size:' + (many ? 4 : 5.5) + 'rem;line-height:1.1;color:#3F5BD9">' + esc(qq.big) + '</div>';
       if (qq.stars){ h += '<div class="row cen wrap pstars">'; for (var i = 0; i < qq.stars; i++) h += STAR; h += '</div>' }
-      if (!rev) h += '<div class="muted" style="font-size:1.1rem;margin-top:.3rem">' + (answered ? 'أجاب ✓' : 'يفكّر…') + '</div>';
+      if (!rev) h += '<div class="muted" style="font-size:1.1rem;margin-top:.3rem">' + (answered ? 'أجاب ✓' : (S.players[n].on ? 'يفكّر…' : 'انقطع اتصال هاتفه — أعد فتح الصفحة')) + '</div>';
       else h += '<div class="pres" style="color:' + (ok ? '#1F7A5C' : '#C2410C') + '">' + (ok ? 'أحسنت +' + ((S.gain || {})[n] || 10) : (answered ? 'الإجابة الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi>' : 'انتهى الوقت — الصحيحة: <bdi>' + fmt(qq.o[qq.a]) + '</bdi>')) + '</div>';
       h += '</div><div class="row pops">';
       for (var k = 0; k < 4; k++){
@@ -778,7 +778,14 @@ function startPhone(){
   }
   function enterRoom(){
     ROOM = 'rooms/' + code;
-    DB.conn(setNet);
+    // عند عودة الاتصال (الهاتف نام أثناء الاستراحة مثلاً) يعلن اللاعب حضوره من جديد
+    function reAnnounce(){
+      if (!ROOM) return;
+      if (role === 'player' && me){ DB.set(ROOM + '/players/' + me + '/on', true); DB.onDisc(ROOM + '/players/' + me + '/on', false) }
+      else if (role === 'parent'){ DB.set(ROOM + '/parent', {on: true}); DB.onDisc(ROOM + '/parent', null) }
+    }
+    DB.conn(function(ok){ setNet(ok); if (ok) reAnnounce() });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) setTimeout(reAnnounce, 300) });
     DB.on(ROOM + '/players', function(v){ players = v || {}; if (!role) screenRole(); else if (role === 'parent') renderParent() });
     DB.on(ROOM + '/st', function(v){ st = v; if (role === 'player') renderPlayer(); else if (role === 'parent') renderParent() });
     DB.on(ROOM + '/tv', function(v){ if (!v && role){ toast('التلفاز غير متصل — حدّث صفحة التلفاز وامسح الرمز الجديد') } });
