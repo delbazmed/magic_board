@@ -9,11 +9,13 @@ var SUBJECTS = [
   {id: 'math', name: 'الرياضيات', ready: true},
   {id: 'gen', name: 'ثقافة عامة', ready: true},
   {id: 'ar', name: 'العربية', ready: true},
-  {id: 'fr', name: 'الفرنسية', ready: false},
-  {id: 'en', name: 'الإنجليزية', ready: false},
-  {id: 'sci', name: 'العلوم', ready: false},
-  {id: 'hg', name: 'التاريخ والجغرافيا', ready: false},
-  {id: 'isl', name: 'التربية الإسلامية', ready: false}
+  {id: 'fr', name: 'الفرنسية', ready: true},
+  {id: 'en', name: 'الإنجليزية', ready: true},
+  {id: 'sci', name: 'العلوم', ready: true},
+  {id: 'hg', name: 'التاريخ والجغرافيا', ready: true},
+  {id: 'isl', name: 'التربية الإسلامية', ready: true},
+  {id: 'mix', name: 'خليط من كل المواد', ready: true},
+  {id: 'mine', name: '⭐ أسئلتي', ready: true}
 ];
 
 function rnd(a, b){ return a + Math.floor(Math.random() * (b - a + 1)) }
@@ -145,6 +147,12 @@ var GEN = [
 
 // يرجع سؤالاً جديداً للمادة والمستوى، مع تجنب تكرار أسئلة الثقافة في نفس الجولة
 function makeQuestion(subject, level, used){
+  if (subject === 'mix'){
+    var mx = ['math', 'gen', 'ar', 'sci', 'isl'];
+    if ((level | 0) >= 3) mx = mx.concat(['fr', 'en', 'hg']);
+    return makeQuestion(mx[rnd(0, mx.length - 1)], level, used);
+  }
+  if (typeof BANKS !== 'undefined' && BANKS[subject]) return bankQuestion(subject, level, used);
   if (subject === 'ar') return arQuestion(level, used);
   if (subject === 'gen'){
     var pool = [];

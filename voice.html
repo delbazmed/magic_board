@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magic_Board — تجربة الصوت</title>
+<style>
+body{margin:0;background:#F5F8FF;color:#1F2A44;font-family:"Noto Sans Arabic",Tahoma,sans-serif;text-align:center;padding:24px}
+h1{font-size:34px;margin:10px 0}
+.card{background:#FFF;border-radius:22px;max-width:900px;margin:16px auto;padding:20px;box-shadow:0 4px 18px rgba(31,42,68,.08)}
+button{font-family:inherit;font-size:26px;font-weight:700;border:0;border-radius:18px;padding:18px 26px;margin:8px;background:#EEF2FF;color:#3F5BD9;cursor:pointer}
+button:focus{outline:4px solid #FFB547}
+#res{font-size:26px;line-height:1.6}
+.ok{color:#1F7A5C}.no{color:#B42318}
+#list{font-size:18px;color:#4A5578;direction:ltr;margin-top:10px}
+</style></head><body>
+<h1>🔊 تجربة الصوت على هذا الجهاز</h1>
+<div class="card"><div id="res">جارٍ الفحص…</div><div id="list"></div></div>
+<div class="card">
+  <button id="bAr" autofocus>اقرأ بالعربية</button>
+  <button id="bFr">Lire en français</button>
+  <button id="bEn">Read in English</button>
+</div>
+<div class="card" style="font-size:20px;color:#4A5578">اضغط زراً بالريموت (OK). إذا سمعت الجملة بوضوح فالتلفاز يستطيع قراءة الأسئلة.<br>أخبر من صنع التطبيق بما ظهر في المربع الأول.</div>
+<script>
+(function(){
+  var res = document.getElementById('res'), list = document.getElementById('list');
+  var ok = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  function voices(){ try{ return speechSynthesis.getVoices() || [] }catch(x){ return [] } }
+  function has(l){ var v = voices(); for (var i = 0; i < v.length; i++) if ((v[i].lang || '').toLowerCase().indexOf(l) === 0) return v[i]; return null }
+  function show(){
+    if (!ok){ res.innerHTML = '<b class="no">✗ هذا المتصفح لا يدعم قراءة النصوص.</b><br>الصوت سيكون من الهواتف فقط.'; return }
+    var v = voices();
+    res.innerHTML = 'القارئ موجود ✓ · عدد الأصوات: <b>' + v.length + '</b><br>' +
+      'العربية: ' + (has('ar') ? '<b class="ok">✓ موجودة</b>' : '<b class="no">✗ غير موجودة</b>') + ' · ' +
+      'الفرنسية: ' + (has('fr') ? '<b class="ok">✓</b>' : '<b class="no">✗</b>') + ' · ' +
+      'الإنجليزية: ' + (has('en') ? '<b class="ok">✓</b>' : '<b class="no">✗</b>');
+    var names = []; for (var i = 0; i < v.length && i < 30; i++) names.push(v[i].name + ' (' + v[i].lang + ')');
+    list.textContent = names.join(' · ');
+  }
+  function say(t, lang, code){
+    if (!ok){ show(); return }
+    try{
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(t); u.lang = lang; var v = has(code); if (v) u.voice = v;
+      u.onend = function(){ res.innerHTML += '<br><span class="ok">انتهت القراءة ✓</span>' };
+      u.onerror = function(e){ res.innerHTML += '<br><span class="no">خطأ في القراءة: ' + (e && e.error || '') + '</span>' };
+      speechSynthesis.speak(u);
+    }catch(x){ res.innerHTML += '<br><span class="no">تعذّرت القراءة</span>' }
+  }
+  document.getElementById('bAr').onclick = function(){ say('مرحباً بكم في السبورة السحرية. ما عاصمة الجزائر؟', 'ar-SA', 'ar') };
+  document.getElementById('bFr').onclick = function(){ say('Bonjour ! Quel jour vient après lundi ?', 'fr-FR', 'fr') };
+  document.getElementById('bEn').onclick = function(){ say('Hello! What colour is the sky?', 'en-US', 'en') };
+  if (ok && 'onvoiceschanged' in speechSynthesis) speechSynthesis.onvoiceschanged = show;
+  show(); setTimeout(show, 1500);
+})();
+</script>
+</body></html>

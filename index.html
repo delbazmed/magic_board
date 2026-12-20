@@ -107,6 +107,15 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 #codeIn{font-size:30px;text-align:center;letter-spacing:8px;direction:ltr}
 .btn{display:block;width:100%;margin-top:12px;padding:15px;border:0;border-radius:16px;background:#5B7CFA;color:#FFF;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer}
 .btn.lt{background:#EEF2FF;color:#3F5BD9}
+.btn.spk{background:#FFF4DC;color:#8A5300;border:2px solid #FFB547;margin:0 0 10px;padding:12px;font-size:19px}
+.mrow{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-top:8px}
+.mrow .inp{font-size:16px;padding:10px 12px}
+.rb{-webkit-flex:0 0 28px;flex:0 0 28px;width:28px;height:28px;border-radius:50%;border:2px solid #C9D1E2;margin-left:8px;background:#FFF;padding:0}
+.rb.on{border:8px solid #22A06B}
+.mlist{margin-top:10px;border:1.5px solid #E3E8F4;border-radius:14px;overflow:hidden}
+.mitem{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center;padding:9px 12px;border-bottom:1px solid #EEF1F7;font-size:15px}
+.mitem:last-child{border-bottom:0}
+.mitem a{margin-right:12px;text-decoration:none;font-size:18px}
 .btn.gr{background:#2E9E7B}
 .btn.or{background:#FFF4E0;color:#9A5B00}
 .btn:disabled{opacity:.45}
@@ -203,6 +212,7 @@ body{background:#F6F8FF;color:#1F2A44;font-family:Tajawal,Tahoma,Arial,sans-seri
 <script src="firebase-app.js"></script>
 <script src="firebase-database.js"></script>
 <script src="questions.js"></script>
+<script src="banks.js"></script>
 <script>
 // Magic_Board — النواة. متوافق مع Chromium 56 (بدون ?. و ?? و spread و padStart)
 var APP_VERSION = '0.6.1';
@@ -235,8 +245,52 @@ function toast(t){ var e = $('toast'); e.textContent = t; e.className = 'on'; cl
 function now(){ return Date.now() }
 // اتجاه النص: التعابير الرياضية من اليسار إلى اليمين
 function isMath(t){ return /^[-\d.\s()^+×÷−=؟x]+$/.test(String(t)) }
-function fmt(t){ return esc(t).replace(/(\d+)\^(\d+)/g, '$1<sup>$2</sup>') }
-function dirAttr(t){ return isMath(t) ? ' dir="ltr"' : '' }
+function fmt(t){ var h = esc(t).replace(/(\d+)\^(\d+)/g, '$1<sup>$2</sup>'); if (!latinMost(t)) h = h.replace(/« ([^«»]*[A-Za-z][^«»]*) »/g, '« <bdi dir="ltr">$1</bdi> »'); return h }
+function latinMost(t){ t = String(t); var la = (t.match(/[A-Za-z\u00C0-\u017F]/g) || []).length, ar = (t.match(/[\u0600-\u06FF]/g) || []).length; return la > ar }
+function dirAttr(t){ return isMath(t) || latinMost(t) ? ' dir="ltr"' : '' }
+// ---------- قراءة السؤال بالصوت (قارئ النصوص المدمج في الجهاز) ----------
+var VOICE_OK = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+function langOf(t){
+  if (!latinMost(t)) return 'ar';
+  return /[éèêàçùûœ]|\b(le|la|les|un|une|des|est|je|tu|il|elle|nous|vous|quel|quelle|dans|avec)\b/i.test(t) ? 'fr' : 'en';
+}
+function sayable(t, lang){
+  t = String(t).replace(/\.\.\./g, ' ، ');
+  if (lang !== 'ar') return t;
+  return t.replace(/=\s*؟/g, ' يساوي كم').replace(/=/g, ' يساوي ').replace(/×/g, ' ضرب ').replace(/÷/g, ' قسمة ').replace(/\+/g, ' زائد ')
+    .replace(/(\d)\s*[−-]\s*(\d)/g, '$1 ناقص $2').replace(/\^2/g, ' مربّع').replace(/[«»]/g, ' ');
+}
+function pickVoice(lang){
+  try{ var vs = speechSynthesis.getVoices() || []; for (var i = 0; i < vs.length; i++) if ((vs[i].lang || '').toLowerCase().indexOf(lang) === 0) return vs[i] }catch(x){}
+  return null;
+}
+function speakParts(parts){
+  if (!VOICE_OK) return false;
+  try{
+    speechSynthesis.cancel();
+    parts.forEach(function(p){
+      if (!p[0]) return;
+      var u = new SpeechSynthesisUtterance(sayable(p[0], p[1]));
+      u.lang = {ar: 'ar-SA', fr: 'fr-FR', en: 'en-US'}[p[1]] || 'ar-SA';
+      var v = pickVoice(p[1]); if (v) u.voice = v;
+      u.rate = p[1] === 'ar' ? 0.9 : 0.85;
+      speechSynthesis.speak(u);
+    });
+    return true;
+  }catch(x){ return false }
+}
+function speakQ(q){
+  if (!q) return false;
+  // النص اللاتيني يُقرأ بلغة المادة (فرنسية/إنجليزية) إن عُرفت
+  function lg(t){ var l = langOf(t); return l !== 'ar' && q.lng ? q.lng : l }
+  var parts = [[q.t, lg(q.t)]];
+  if (q.stars) parts.push(['انظروا إلى التلفاز وعُدّوا النجوم', 'ar']);
+  var SH = ['الدائرة', 'المثلث', 'المربع', 'النجمة'];
+  for (var k = 0; k < 4; k++){ parts.push([SH[k], 'ar']); parts.push([String(q.o[k]), lg(String(q.o[k]))]) }
+  return speakParts(parts);
+}
+function stopSpeak(){ try{ if (VOICE_OK) speechSynthesis.cancel() }catch(x){} }
+try{ if (VOICE_OK) speechSynthesis.getVoices() }catch(x){}
 
 // ======================= قاعدة البيانات =======================
 // Firebase (مشروع magic-board-b850d) أو قاعدة محلية للاختبار الآلي (t=local)
@@ -352,8 +406,8 @@ function startTV(){
   function pushState(extra){
     var st = { ph: S.ph, qi: S.qi, total: S.list.length, turn: S.turn, sc: S.sc, paused: S.paused, cfg: S.cfg, k: now() };
     if (S.brk){ st.brk = {name: S.brk.name, left: Math.max(0, Math.round((S.brk.until - now()) / 1000)), msg: S.brkSt || '', full: !!S.brkFull} }
-    if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, big: S.q.big || '', lvl: S.q.lvl }; st.dur = S.dur }
-    if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, big: S.qs[qn].big || '', lvl: S.qs[qn].lvl }; st.dur = S.dur }
+    if (S.q){ st.q = { t: S.q.t, o: S.q.o, stars: S.q.stars || 0, big: S.q.big || '', lvl: S.q.lvl, lng: S.q.lng || '' }; st.dur = S.dur }
+    if (S.qs){ st.qs = {}; for (var qn in S.qs) st.qs[qn] = { t: S.qs[qn].t, o: S.qs[qn].o, stars: S.qs[qn].stars || 0, big: S.qs[qn].big || '', lvl: S.qs[qn].lvl, lng: S.qs[qn].lng || '' }; st.dur = S.dur }
     if (S.revealed){ st.ans = S.ans; if (S.q) st.a = S.q.a; if (S.qs){ st.as = {}; for (var an in S.qs) st.as[an] = S.qs[an].a } }
     if (extra) for (var k in extra) st[k] = extra[k];
     DB.set(ROOM + '/st', st);
@@ -464,7 +518,8 @@ function startTV(){
       var js = joined(); if (!js.length){ return }
       clearTimeout(timerH); clearTimeout(nextH);
       if (S.brk){ clearTimeout(brkH); killPlayer(); ytP = null; S.brk = null; S.brkSt = ''; S.autoPaused = false }
-      S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time, auto: !!c.auto };
+      S.cfg = { subj: c.subj, mode: c.mode, count: c.count, time: c.time, auto: !!c.auto, voice: c.voice !== false, vsrc: c.vsrc === 'tv' ? 'tv' : 'par' };
+      S.mine = c.subj === 'mine' && c.mine ? c.mine : [];
       S.sc = {}; js.forEach(function(n){ S.sc[n] = 0 });
       S.used = {}; S.list = [];
       // قائمة الأدوار: «كلٌّ بمستواه» = تناوب على اللاعبين، «مشترك» = الكل معاً
@@ -477,6 +532,18 @@ function startTV(){
     else if (c.k === 'end'){ clearTimeout(timerH); clearTimeout(nextH); finish() }
     else if (c.k === 'lobby'){ clearTimeout(timerH); clearTimeout(nextH); S.ph = 'lobby'; S.q = null; S.qs = null; S.revealed = false; S.paused = false; DB.remove(ROOM + '/ans'); pushState(); render() }
   }
+  // أسئلة الوالد الخاصة: نختار ما يناسب مستوى اللاعب، وإلا أيّ سؤال منها
+  function makeQ(l){
+    if (S.cfg.subj !== 'mine') return makeQuestion(S.cfg.subj, l, S.used);
+    var M = S.mine || [], pool = [], i;
+    if (!M.length) return makeQuestion('gen', l, S.used);
+    for (i = 0; i < M.length; i++) if (!S.used['mn' + i] && (M[i].lvl < 0 || M[i].lvl === l)) pool.push(i);
+    if (!pool.length) for (i = 0; i < M.length; i++) if (!S.used['mn' + i]) pool.push(i);
+    if (!pool.length){ for (i = 0; i < M.length; i++){ delete S.used['mn' + i]; pool.push(i) } }
+    var mi = pool[Math.floor(Math.random() * pool.length)], m = M[mi]; S.used['mn' + mi] = 1;
+    var wr = []; for (var k = 0; k < 4; k++) if (k !== m.c) wr.push(m.o[k]);
+    return mk(m.t, m.o[m.c], wr);
+  }
   function lowestLevel(){ var m = 8; joined().forEach(function(n){ var l = S.players[n].lvl | 0; if (l < m) m = l }); return m }
   function nextQuestion(){
     S.turn = S.list[S.qi];
@@ -484,7 +551,7 @@ function startTV(){
       // كل لاعب يأخذ سؤالاً من مستواه، والجميع يجيبون في نفس الوقت
       S.qs = {}; var young = false;
       joined().forEach(function(n){
-        var l = S.players[n] ? S.players[n].lvl | 0 : 0, qq = makeQuestion(S.cfg.subj, l, S.used);
+        var l = S.players[n] ? S.players[n].lvl | 0 : 0, qq = makeQ(l);
         qq.lvl = l; S.qs[n] = qq; if (l <= 1) young = true;
       });
       S.q = null; S.turn = 0; S.dur = S.cfg.time + (young ? 10 : 0);
@@ -494,7 +561,8 @@ function startTV(){
     }
     S.qs = null;
     var lvl = S.turn ? (S.players[S.turn] ? S.players[S.turn].lvl | 0 : 0) : lowestLevel();
-    S.q = makeQuestion(S.cfg.subj, lvl, S.used); S.q.lvl = lvl;
+    S.q = makeQ(lvl); S.q.lvl = lvl;
+    if (S.cfg.voice && S.cfg.vsrc === 'tv' && !S.turn) setTimeout(function(){ speakQ(S.q) }, 600);
     // وقت أطول للصغار (التحضيري والأولى)
     S.dur = S.cfg.time + (lvl <= 1 ? 10 : 0);
     S.ans = {}; S.revealed = false; S.ph = 'q'; S.t0 = now(); S.elapsed = 0;
@@ -693,7 +761,7 @@ function subjName(id){ for (var i = 0; i < SUBJECTS.length; i++) if (SUBJECTS[i]
 // ======================= منطق الهاتف =======================
 function startPhone(){
   var ph = $('ph'); ph.className = '';
-  var code = q('r'), ROOM = null, role = null, me = 0, st = null, players = {}, cfgDraft = null, answeredQ = -1, lastPh = '', breakPick = false, breakSel = null;
+  var spokenKey = '', code = q('r'), ROOM = null, role = null, me = 0, st = null, players = {}, cfgDraft = null, answeredQ = -1, lastPh = '', breakPick = false, breakSel = null;
   var saved = {}; try{ saved = JSON.parse(localStorage.getItem('mb_me') || '{}') }catch(x){}
 
   function top(){ return '<div class="card row sb ptop"><div class="row">' + LOGO + '<span class="disp" dir="ltr">Magic_Board</span></div><span id="net">' + (ROOM ? 'الغرفة ' + code : 'غير متصل') + '</span></div>' }
@@ -748,6 +816,14 @@ function startPhone(){
     };
   }
   // ---------- اللاعب ----------
+  // سؤال هذا اللاعب الآن (إن وُجد ولم يُجب بعد)
+  function curMyQ(){
+    if (!st || st.ph !== 'q' || st.paused || st.brk || answeredQ === st.qi) return null;
+    if (st.qs) return st.qs[me] || null;
+    if (st.q && (!st.turn || st.turn === me)) return st.q;
+    return null;
+  }
+  function spkBtn(){ return VOICE_OK ? '<button class="btn spk" id="spk">🔊 اسمع السؤال</button>' : '' }
   function renderPlayer(){
     var p = P[me], my = players[me] || {};
     var h = top() + '<div class="card me row sb" style="background:' + p.bg + '"><div class="row">' + p.svg + '<span>' + esc(my.name || saved.name) + '</span></div><span class="disp" style="color:' + p.dk + '">' + ((st && st.sc && st.sc[me]) || 0) + ' نقطة</span></div>';
@@ -763,7 +839,7 @@ function startPhone(){
       if (!myq){ h += '<div class="card state col cen"><div class="bigtxt">انتظر السؤال القادم</div></div>' }
       else if (answeredQ === st.qi){ h += '<div class="card state col cen"><div class="bigtxt">تم إرسال إجابتك ✓</div><div class="muted">انتظر النتيجة على التلفاز</div></div>' }
       else {
-        h += '<div class="card qcardph disp"' + dirAttr(myq.t) + '>' + fmt(myq.t) + (myq.big ? '<div style="font-size:64px;line-height:1.1;color:#3F5BD9">' + esc(myq.big) + '</div>' : '') + (myq.stars ? '<div style="font-size:26px;color:#FFB547">' + new Array(myq.stars + 1).join('★') + '</div>' : '') + '</div><div class="row grid2">';
+        h += spkBtn() + '<div class="card qcardph disp"' + dirAttr(myq.t) + '>' + fmt(myq.t) + (myq.big ? '<div style="font-size:64px;line-height:1.1;color:#3F5BD9">' + esc(myq.big) + '</div>' : '') + (myq.stars ? '<div style="font-size:26px;color:#FFB547">' + new Array(myq.stars + 1).join('★') + '</div>' : '') + '</div><div class="row grid2">';
         for (var k2 = 0; k2 < 4; k2++){ var op2 = P[k2 + 1]; h += '<button class="tile ans col cen" data-k="' + k2 + '" style="background:' + op2.bg + ';border-color:' + op2.c + '">' + op2.svg + '<span' + dirAttr(myq.o[k2]) + '>' + fmt(myq.o[k2]) + '</span></button>' }
         h += '</div>';
       }
@@ -779,7 +855,7 @@ function startPhone(){
       } else if (answeredQ === st.qi){
         h += '<div class="card state col cen"><div class="bigtxt">تم إرسال إجابتك ✓</div><div class="muted">انتظر النتيجة على التلفاز</div></div>';
       } else {
-        h += '<div class="ph1 disp">اختر الإجابة</div><div class="psub">الأشكال نفسها التي على التلفاز</div><div class="row grid2">';
+        h += spkBtn() + '<div class="ph1 disp">اختر الإجابة</div><div class="psub">الأشكال نفسها التي على التلفاز</div><div class="row grid2">';
         for (var k = 0; k < 4; k++){ var op = P[k + 1]; h += '<button class="tile ans col cen" data-k="' + k + '" style="background:' + op.bg + ';border-color:' + op.c + '">' + op.svg + '<span' + dirAttr(st.q.o[k]) + '>' + fmt(st.q.o[k]) + '</span></button>' }
         h += '</div>';
       }
@@ -798,6 +874,13 @@ function startPhone(){
     }
     if (lastPh !== phs + (st && st.qi)){ lastPh = phs + (st && st.qi); if (phs === 'rev' && st.gain && st.gain[me] && navigator.vibrate) navigator.vibrate([40, 40, 40]) }
     ph.innerHTML = h; setNet(true);
+    // الصوت: يُقرأ سؤال اللاعب تلقائياً مرة واحدة، والزر يعيده
+    var myQ = curMyQ();
+    if ($('spk')) $('spk').onclick = function(){ if (!speakQ(myQ)) toast('هذا الهاتف لا يدعم قراءة النصوص') };
+    if (myQ && st.cfg && st.cfg.voice !== false && (st.qs || st.turn)){
+      var sk = st.qi + '|' + myQ.t;
+      if (sk !== spokenKey){ spokenKey = sk; setTimeout(function(){ speakQ(myQ) }, 400) }
+    } else if (!myQ) stopSpeak();
     Array.prototype.forEach.call(ph.querySelectorAll('.tile.ans'), function(b){ b.onclick = function(){
       var k = +b.getAttribute('data-k'); answeredQ = st.qi;
       DB.set(ROOM + '/ans/' + me, {i: k, q: st.qi, at: now()});
@@ -811,12 +894,24 @@ function startPhone(){
   // ---------- الوالد ----------
   // ---------- الوالد: لوحة واحدة فيها كل الأزرار ----------
   var lk = {name: '', url: '', open: false}, pendingRender = false;
+  // ---------- أسئلتي: أسئلة يكتبها الوالد وتُحفظ في هاتفه ----------
+  var md = null, mineOpen = false, parSpoken = '';
+  function newMd(){ return {t: '', o: ['', '', '', ''], c: 0, lvl: -1, subj: 'gen', edit: -1} }
+  function myQs(){ try{ return JSON.parse(localStorage.getItem('mb_mine') || '[]') }catch(x){ return [] } }
+  function saveQs(L){ try{ localStorage.setItem('mb_mine', JSON.stringify(L)) }catch(x){} }
+  function parentVoice(){
+    // في السؤال المشترك يقرأ هاتف الوالد السؤال إن اختار ذلك
+    if (!st || st.ph !== 'q' || !st.q || st.turn || st.qs || st.paused || st.brk || !st.cfg || st.cfg.voice === false || st.cfg.vsrc !== 'par') return;
+    var key = st.qi + '|' + st.q.t; if (key === parSpoken) return; parSpoken = key;
+    setTimeout(function(){ speakQ(st.q) }, 400);
+  }
   function renderParent(){
+    parentVoice();
     // لا نعيد الرسم أثناء الكتابة في خانة، حتى لا يضيع ما يكتبه الوالد
     var ae = document.activeElement;
     if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT') && ph.contains(ae)){ pendingRender = true; return }
     pendingRender = false;
-    if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20, auto: false};
+    if (!cfgDraft) cfgDraft = {subj: 'math', mode: 'lvl', count: 10, time: 20, auto: false, voice: true, vsrc: 'par'};
     if (!breakSel) breakSel = {ch: 0, min: 10};
     var phs = st ? st.ph : 'lobby', brk = st && st.brk, inGame = phs === 'q' || phs === 'rev';
     var js = []; for (var n = 1; n <= 4; n++) if (players[n] && players[n].on) js.push(n);
@@ -850,17 +945,41 @@ function startPhone(){
     h += '</div>';
 
     // ٤. المنافسة: قوائم منسدلة
+    var MQ = myQs(), mineN = MQ.length;
+    if (cfgDraft.subj === 'mine' && !mineN) cfgDraft.subj = 'math';
+    if (!md) md = newMd();
+    function mineHtml(){
+      if (!mineOpen) return '';
+      var SH = ['الدائرة', 'المثلث', 'المربع', 'النجمة'];
+      var x = '<div class="card" style="background:#FFFBF0;border:1.5px solid #FFE2A8;margin:0 0 10px;padding:12px">' +
+        '<b style="font-size:15px">' + (md.edit >= 0 ? 'تعديل السؤال' : 'سؤال جديد') + '</b>' +
+        '<input id="mT" class="inp" style="font-size:16px;margin-top:6px" maxlength="140" placeholder="السؤال (مثلاً: ما عاصمة الجزائر؟)" value="' + esc(md.t) + '">' +
+        '<div class="muted" style="font-size:12px;margin-top:6px">الإجابات — اضغط الدائرة أمام الصحيحة</div>';
+      for (var k = 0; k < 4; k++) x += '<div class="mrow"><button class="rb' + (md.c === k ? ' on' : '') + '" data-c="' + k + '" aria-label="الصحيحة"></button><input id="mO' + k + '" class="inp" maxlength="60" placeholder="إجابة ' + (k + 1) + '" value="' + esc(md.o[k]) + '"></div>';
+      x += '<div class="row" style="margin-top:8px">' + sel('mS', 'المادة', SUBJECTS.filter(function(s){ return s.id !== 'mix' && s.id !== 'mine' }).map(function(s){ return [s.id, s.name] }), md.subj) +
+        sel('mL', 'المستوى', [[-1, 'كل المستويات']].concat(LEVELS.map(function(l, i){ return [i, l] })), md.lvl) + '</div>' +
+        '<div class="row"><button class="btn gr" id="mSave" style="margin-top:4px">' + (md.edit >= 0 ? '✓ حفظ التعديل' : '+ حفظ السؤال') + '</button>' + (md.edit >= 0 ? '<button class="btn lt" id="mCancel" style="margin-top:4px;margin-right:8px">إلغاء</button>' : '') + '</div>';
+      if (MQ.length){
+        x += '<div class="mlist">';
+        MQ.forEach(function(m, i){ x += '<div class="mitem"><span' + dirAttr(m.t) + ' style="-webkit-flex:1 1 0;flex:1 1 0;min-width:0">' + esc(m.t) + ' <small class="muted">· ' + (m.lvl < 0 ? 'كل المستويات' : LEVELS[m.lvl]) + '</small></span><a href="#" data-me="' + i + '" aria-label="تعديل">✎</a><a href="#" data-md="' + i + '" aria-label="حذف">🗑</a></div>' });
+        x += '</div>';
+      } else x += '<div class="muted" style="font-size:13px;margin-top:8px">لا توجد أسئلة بعد. اكتب أسئلة من درس اليوم أو من الكتاب المدرسي.</div>';
+      return x + '</div>';
+    }
     function sel(id, label, opts, cur){
       var x = '<label class="fld"><span>' + label + '</span><select id="' + id + '" class="sel">';
       opts.forEach(function(o){ x += '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + (o[2] ? ' disabled' : '') + '>' + o[1] + '</option>' });
       return x + '</select></label>';
     }
     h += '<div class="card sec"><b>المنافسة</b>' +
-      sel('fSubj', 'المادة', SUBJECTS.map(function(x){ return [x.id, x.name + (x.ready ? '' : ' (قريباً)'), !x.ready] }), cfgDraft.subj) +
+      sel('fSubj', 'المادة', SUBJECTS.map(function(x){ return x.id === 'mine' ? [x.id, x.name + ' (' + mineN + ')', !mineN] : [x.id, x.name + (x.ready ? '' : ' (قريباً)'), !x.ready] }), cfgDraft.subj) +
+      '<div class="row sb" style="font-size:14px;margin:-4px 0 8px"><a href="#" id="mnToggle" style="color:#9A5B00;font-weight:700">' + (mineOpen ? 'إخفاء أسئلتي' : '⭐ أسئلتي (' + mineN + ') — إضافة وتعديل') + '</a></div>' + mineHtml() +
       sel('fMode', 'النمط', [['lvl', 'كلٌّ بمستواه بالتناوب'], ['all', 'سؤال مشترك (الأسرع يربح)'], ['par', 'الكل معاً، كلٌّ بمستواه']], cfgDraft.mode) +
       '<div class="row">' + sel('fCount', 'الأسئلة', [[5, '5'], [10, '10'], [15, '15'], [20, '20']], cfgDraft.count) +
       sel('fTime', 'المدة', [[10, '10 ث'], [20, '20 ث'], [30, '30 ث']], cfgDraft.time) +
       sel('fAuto', 'الانتقال', [[0, 'بأمر الوالد'], [1, 'تلقائي']], cfgDraft.auto ? 1 : 0) + '</div>' +
+      '<div class="row">' + sel('fVoice', '🔊 قراءة السؤال', [[1, 'مفعّلة'], [0, 'متوقفة']], cfgDraft.voice ? 1 : 0) +
+      sel('fVsrc', 'الصوت في السؤال المشترك', [['par', 'هاتف الوالد'], ['tv', 'التلفاز']], cfgDraft.vsrc) + '</div>' +
       '<button class="btn gr" id="startGo"' + dis(js.length) + '>' + (inGame ? 'ابدأ جولة جديدة بهذه الإعدادات' : 'ابدأ المنافسة على التلفاز') + '</button></div>';
 
     // ٥. استراحة يوتيوب
@@ -883,7 +1002,11 @@ function startPhone(){
 
     // ---------- الأحداث ----------
     function on(sel, attr, fn){ Array.prototype.forEach.call(ph.querySelectorAll(sel), function(b){ b.onclick = function(ev){ fn(b.getAttribute(attr), ev) } }) }
-    function startCmd(){ return {k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto} }
+    function startCmd(){
+      var c = {k: 'start', subj: cfgDraft.subj, mode: cfgDraft.mode, count: cfgDraft.count, time: cfgDraft.time, auto: cfgDraft.auto, voice: cfgDraft.voice, vsrc: cfgDraft.vsrc};
+      if (c.subj === 'mine') c.mine = MQ.slice(0, 300).map(function(m){ return {t: m.t, o: m.o, c: m.c, lvl: m.lvl} });
+      return c;
+    }
     function startBreakCmd(){ var c = all[breakSel.ch]; if (c) cmd({k: 'break', src: {type: c.type, id: c.id, name: c.name}, min: breakSel.min}) }
     function ch(id, fn){ var e = $(id); if (e) e.onchange = function(){ fn(e.value); e.blur(); setTimeout(renderParent, 30) } }
     ch('fSubj', function(v){ cfgDraft.subj = v });
@@ -891,6 +1014,31 @@ function startPhone(){
     ch('fCount', function(v){ cfgDraft.count = +v });
     ch('fTime', function(v){ cfgDraft.time = +v });
     ch('fAuto', function(v){ cfgDraft.auto = v === '1' });
+    ch('fVoice', function(v){ cfgDraft.voice = v === '1' });
+    ch('fVsrc', function(v){ cfgDraft.vsrc = v });
+    $('mnToggle').onclick = function(ev){ ev.preventDefault(); mineOpen = !mineOpen; renderParent() };
+    if (mineOpen){
+      var mT = $('mT'); mT.oninput = function(){ md.t = mT.value };
+      for (var mk2 = 0; mk2 < 4; mk2++) (function(k){ var e = $('mO' + k); e.oninput = function(){ md.o[k] = e.value } })(mk2);
+      Array.prototype.forEach.call(ph.querySelectorAll('input'), function(e){ e.onblur = function(){ setTimeout(function(){ if (pendingRender) renderParent() }, 50) } });
+      on('.rb', 'data-c', function(v){ md.c = +v; renderParent() });
+      ch('mS', function(v){ md.subj = v });
+      ch('mL', function(v){ md.lvl = +v });
+      $('mSave').onclick = function(){
+        var t = (md.t || '').trim(), o = md.o.map(function(x){ return (x || '').trim() });
+        if (!t){ toast('اكتب السؤال أولاً'); return }
+        if (o.some(function(x){ return !x })){ toast('اكتب الإجابات الأربع'); return }
+        var seen = {}; if (o.some(function(x){ var k = x.toLowerCase(); if (seen[k]) return true; seen[k] = 1; return false })){ toast('الإجابات يجب أن تكون مختلفة'); return }
+        var L = myQs(), item = {t: t, o: o, c: md.c, lvl: md.lvl, subj: md.subj};
+        if (md.edit >= 0 && md.edit < L.length) L[md.edit] = item; else L.push(item);
+        saveQs(L); var was = md.edit; md = newMd(); md.subj = item.subj; md.lvl = item.lvl;
+        if (document.activeElement) document.activeElement.blur();
+        toast(was >= 0 ? 'عُدّل السؤال ✓' : 'حُفظ السؤال ✓'); renderParent();
+      };
+      if ($('mCancel')) $('mCancel').onclick = function(){ md = newMd(); renderParent() };
+      on('[data-me]', 'data-me', function(v, ev){ ev.preventDefault(); var m = myQs()[+v]; if (!m) return; md = {t: m.t, o: m.o.slice(), c: m.c, lvl: m.lvl, subj: m.subj || 'gen', edit: +v}; renderParent(); window.scrollTo(0, 0) });
+      on('[data-md]', 'data-md', function(v, ev){ ev.preventDefault(); if (!confirm('حذف هذا السؤال؟')) return; var L = myQs(); L.splice(+v, 1); saveQs(L); if (md.edit === +v) md = newMd(); renderParent() });
+    }
     ch('fCh', function(v){ breakSel.ch = +v });
     ch('fBm', function(v){ breakSel.min = +v });
     if ($('lkDel')) $('lkDel').onclick = function(ev){ ev.preventDefault(); if (confirm('حذف هذا الرابط؟')){ var L = myChannels(); L.splice(breakSel.ch - CHANNELS.length, 1); saveChannels(L); breakSel.ch = 0; renderParent() } };
